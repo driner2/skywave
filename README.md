@@ -151,7 +151,7 @@ every catalog has every string and the plural forms its language needs.
 
 ## Credits and licenses
 
-- **Code:** MIT, see [LICENSE](LICENSE). Theme and translation code follow
+- **Code:** MIT, see [LICENSE](LICENSE); the data licenses are in [NOTICE](NOTICE). Theme and translation code follow
   Omacut and Monologue (MIT, David Heinemeier Hansson).
 - **Stations:** [Radio Browser](https://www.radio-browser.info), a community
   database. Skywave reports plays to it, as its API asks.
