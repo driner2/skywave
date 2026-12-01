@@ -3,8 +3,9 @@ import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
 
-// The app's settings: language, how stations look on the globe, and what's
-// shown. Everything is stored in `prefs` (QtCore Settings) by Main.qml.
+// The app's settings: language and how stations look on the globe. City
+// names and the station list have their own buttons at the top right.
+// Everything is stored in `prefs` (QtCore Settings) by Main.qml.
 Popup {
     id: popup
     required property var prefs
@@ -153,18 +154,6 @@ Popup {
             }
         }
 
-        SectionLabel { text: qsTr("Show") }
-        Switch {
-            text: qsTr("City names (C)")
-            checked: popup.prefs.showCities
-            onToggled: popup.prefs.showCities = checked
-        }
-        Switch {
-            text: qsTr("Station list (L)")
-            checked: popup.prefs.listShown
-            onToggled: popup.prefs.listShown = checked
-        }
-
         RowLayout {
             Layout.fillWidth: true
             Layout.topMargin: 8
@@ -176,8 +165,6 @@ Popup {
                     popup.prefs.stationColor = ""
                     popup.prefs.favoriteColor = "#FFFFFF"
                     popup.prefs.pointScale = 1.0
-                    popup.prefs.showCities = true
-                    popup.prefs.listShown = true
                 }
             }
             Item { Layout.fillWidth: true }

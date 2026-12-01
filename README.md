@@ -24,8 +24,8 @@ It follows the Omarchy theme accent and window rounding live, and speaks the
 language picked under Setup > Language: English, German, French, Spanish,
 Italian, Portuguese, Dutch, Swedish, Polish, Ukrainian, Russian, Turkish,
 Arabic (right to left), Simplified Chinese, Japanese and Korean.
-Settings (S, or the gear) can pick another language for Skywave alone, the
-colour of station and favorite points, their size, and what's shown.
+Settings (S, or the gear) can pick another language for Skywave alone, and the
+colour and size of station and favorite points.
 
 ## Shortcuts
 
