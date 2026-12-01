@@ -185,6 +185,23 @@ void GlobeView::paint(QPainter *painter) {
         drawCityLabels(painter);
 }
 
+void GlobeView::setFavoriteColor(const QColor &color) {
+    if (color == m_favoriteColor || !color.isValid())
+        return;
+    m_favoriteColor = color;
+    emit favoriteColorChanged();
+    update();
+}
+
+void GlobeView::setPointScale(double scale) {
+    scale = std::clamp(scale, 0.5, 2.5);
+    if (scale == m_pointScale)
+        return;
+    m_pointScale = scale;
+    emit pointScaleChanged();
+    update();
+}
+
 void GlobeView::setShowCities(bool show) {
     if (show == m_showCities)
         return;
@@ -504,11 +521,12 @@ void GlobeView::renderStations(QImage &frame, double cx, double cy, double r, do
 
     // Points of light: tiny when the whole world is in view, so dense regions
     // glow like cities at night, and bigger as you zoom in to pick one.
-    const double size = dpr * std::clamp(0.75 + 0.22 * m_zoom, 0.8, 3.2);
+    const double size = dpr * m_pointScale * std::clamp(0.75 + 0.22 * m_zoom, 0.8, 3.2);
     const int reach = int(std::ceil(size * 1.6));
     const double falloff2 = size * size * 2.2;
     const double accent[3] = {double(m_accent.red()), double(m_accent.green()), double(m_accent.blue())};
-    const double white[3] = {255, 255, 255};
+    const double favoriteRgb[3] = {double(m_favoriteColor.red()), double(m_favoriteColor.green()),
+                                   double(m_favoriteColor.blue())};
     // A little softer when the whole world is in view, where Europe's
     // stations crowd together, and fully lit once they're apart.
     const double zoomed = std::clamp(0.6 + 0.12 * (m_zoom - 1), 0.6, 0.95);
@@ -561,6 +579,6 @@ void GlobeView::renderStations(QImage &frame, double cx, double cy, double r, do
         const bool favorite = favorites[i];
         // A country's shared point stands for many stations: a bit bigger.
         plot(sx, sy, favorite ? 0.95 : (stations[i].exact ? strength : std::min(1.0, strength * 1.6)),
-             favorite ? white : accent, stations[i].exact ? 1.0 : 1.5);
+             favorite ? favoriteRgb : accent, stations[i].exact ? 1.0 : 1.5);
     }
 }

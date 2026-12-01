@@ -3,6 +3,7 @@
         <file alias="Main.qml">Main.qml</file>
         <file alias="StationRow.qml">StationRow.qml</file>
         <file alias="GlyphButton.qml">GlyphButton.qml</file>
+        <file alias="SettingsPanel.qml">SettingsPanel.qml</file>
         <file alias="assets/earth.jpg">assets/earth.jpg</file>
         <file alias="assets/centroids.json">assets/centroids.json</file>
         <file alias="assets/cities.tsv">assets/cities.tsv</file>

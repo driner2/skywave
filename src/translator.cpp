@@ -21,6 +21,16 @@ Translator::Translator(const QString &languageFile, const QString &catalogDirect
     reload();
 }
 
+void Translator::setChosenLanguage(const QString &code) {
+    static const QRegularExpression valid("^([a-z]{2,3}(-[A-Za-z]{2})?)?$");
+    const QString chosen = valid.match(code).hasMatch() ? code : QString();
+    if (chosen == m_chosen)
+        return;
+    m_chosen = chosen;
+    emit chosenLanguageChanged();
+    reload();
+}
+
 // One registry code on the first line; anything else, or no file, is English.
 QString Translator::readLanguage(const QString &path) {
     QFile file(path);
@@ -106,7 +116,7 @@ void Translator::reload() {
         m_watcher.addPath(m_languageFile);
 
     // Catalogs are compiled in, so only a different language needs a reload.
-    const QString language = readLanguage(m_languageFile);
+    const QString language = !m_chosen.isEmpty() ? m_chosen : readLanguage(m_languageFile);
     if (language == m_language)
         return;
 

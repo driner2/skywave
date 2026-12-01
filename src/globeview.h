@@ -24,6 +24,9 @@ class GlobeView : public QQuickPaintedItem {
     Q_PROPERTY(QColor accent READ accent WRITE setAccent NOTIFY accentChanged)
     Q_PROPERTY(int selectedIndex READ selectedIndex WRITE setSelectedIndex NOTIFY selectedIndexChanged)
     Q_PROPERTY(bool showCities READ showCities WRITE setShowCities NOTIFY showCitiesChanged)
+    Q_PROPERTY(QColor favoriteColor READ favoriteColor WRITE setFavoriteColor NOTIFY favoriteColorChanged)
+    // Station points' size relative to the default.
+    Q_PROPERTY(double pointScale READ pointScale WRITE setPointScale NOTIFY pointScaleChanged)
     // Rectangles where the window's own controls sit; no labels go there.
     Q_PROPERTY(QVariantList labelAvoid READ labelAvoid WRITE setLabelAvoid NOTIFY labelAvoidChanged)
 
@@ -45,6 +48,10 @@ public:
     void setAccent(const QColor &accent);
     int selectedIndex() const { return m_selected; }
     void setSelectedIndex(int index);
+    QColor favoriteColor() const { return m_favoriteColor; }
+    void setFavoriteColor(const QColor &color);
+    double pointScale() const { return m_pointScale; }
+    void setPointScale(double scale);
     bool showCities() const { return m_showCities; }
     void setShowCities(bool show);
     QVariantList labelAvoid() const { return m_labelAvoid; }
@@ -79,6 +86,8 @@ signals:
     void accentChanged();
     void selectedIndexChanged();
     void showCitiesChanged();
+    void favoriteColorChanged();
+    void pointScaleChanged();
     void labelAvoidChanged();
 
 private:
@@ -95,6 +104,8 @@ private:
     QColor m_accent = QColor("#FFD60A");
     int m_selected = -1;
     bool m_showCities = true;
+    QColor m_favoriteColor = Qt::white;
+    double m_pointScale = 1.0;
     QVariantList m_labelAvoid;
     QImage m_frame;
     EarthTiles *m_tiles = nullptr;

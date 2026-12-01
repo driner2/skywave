@@ -334,6 +334,25 @@ private slots:
             QVERIFY(ru.value("%Ln stations").toObject().contains(form));
     }
 
+    void chosenLanguageWinsOverOmarchy() {
+        QTemporaryDir dir;
+        write(dir.path() + "/language", "ru\n");
+        write(dir.path() + "/es.json", R"({"Live": "En directo"})");
+        write(dir.path() + "/ru.json", R"({"Live": "В эфире"})");
+        Translator translator(dir.path() + "/language", dir.path());
+        QCOMPARE(translator.language(), QString("ru"));
+        QSignalSpy changed(&translator, &Translator::changed);
+        translator.setChosenLanguage("es");
+        QCOMPARE(translator.language(), QString("es"));
+        QCOMPARE(translator.translate("Main", "Live"), QString("En directo"));
+        QCOMPARE(changed.count(), 1);
+        // Empty follows Omarchy again; nonsense is ignored as empty.
+        translator.setChosenLanguage("");
+        QCOMPARE(translator.language(), QString("ru"));
+        translator.setChosenLanguage("../../etc");
+        QCOMPARE(translator.language(), QString("ru"));
+    }
+
     void translatorPicksRussianPlurals() {
         QTemporaryDir dir;
         write(dir.path() + "/language", "ru\n");

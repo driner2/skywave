@@ -54,5 +54,18 @@
   "Hide city names (C)": "Ocultar nombres de ciudades (C)",
   "Show city names (C)": "Mostrar nombres de ciudades (C)",
   "Show or hide city names": "Mostrar u ocultar nombres de ciudades",
-  "Stations: Radio Browser (radio-browser.info). Earth: Sentinel-2 cloudless by EOX. Cities: GeoNames.": "Emisoras: Radio Browser (radio-browser.info). Tierra: Sentinel-2 cloudless de EOX. Ciudades: GeoNames."
+  "Stations: Radio Browser (radio-browser.info). Earth: Sentinel-2 cloudless by EOX. Cities: GeoNames.": "Emisoras: Radio Browser (radio-browser.info). Tierra: Sentinel-2 cloudless de EOX. Ciudades: GeoNames.",
+  "Settings (S)": "Ajustes (S)",
+  "Settings": "Ajustes",
+  "Language": "Idioma",
+  "Same as Omarchy": "Igual que Omarchy",
+  "Station points": "Puntos de emisoras",
+  "Favorite points": "Puntos de favoritos",
+  "Point size": "Tamaño de los puntos",
+  "Show": "Mostrar",
+  "City names (C)": "Nombres de ciudades (C)",
+  "Station list (L)": "Lista de emisoras (L)",
+  "Reset to defaults": "Restablecer",
+  "Done": "Listo",
+  "Theme accent": "Color del tema"
 }

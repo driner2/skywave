@@ -58,5 +58,18 @@
   "Hide city names (C)": "Скрыть названия городов (C)",
   "Show city names (C)": "Показать названия городов (C)",
   "Show or hide city names": "Показать или скрыть названия городов",
-  "Stations: Radio Browser (radio-browser.info). Earth: Sentinel-2 cloudless by EOX. Cities: GeoNames.": "Станции: Radio Browser (radio-browser.info). Земля: Sentinel-2 cloudless от EOX. Города: GeoNames."
+  "Stations: Radio Browser (radio-browser.info). Earth: Sentinel-2 cloudless by EOX. Cities: GeoNames.": "Станции: Radio Browser (radio-browser.info). Земля: Sentinel-2 cloudless от EOX. Города: GeoNames.",
+  "Settings (S)": "Настройки (S)",
+  "Settings": "Настройки",
+  "Language": "Язык",
+  "Same as Omarchy": "Как в Omarchy",
+  "Station points": "Точки станций",
+  "Favorite points": "Точки избранного",
+  "Point size": "Размер точек",
+  "Show": "Показывать",
+  "City names (C)": "Названия городов (C)",
+  "Station list (L)": "Список станций (L)",
+  "Reset to defaults": "Сбросить настройки",
+  "Done": "Готово",
+  "Theme accent": "Цвет темы"
 }

@@ -27,8 +27,23 @@ ApplicationWindow {
 
     Settings {
         id: prefs
+        objectName: "prefs"
         property bool listShown: true
         property bool showCities: true
+        // Empty: follow Omarchy's language and the theme's accent.
+        property string language: ""
+        property string stationColor: ""
+        property string favoriteColor: "#FFFFFF"
+        property real pointScale: 1.0
+    }
+    // The settings' language wins over Omarchy's while one is picked.
+    Binding { target: translator; property: "chosenLanguage"; value: prefs.language }
+    readonly property color pointColor: prefs.stationColor !== "" ? prefs.stationColor : theme.accent
+
+    SettingsPanel {
+        id: settingsPanel
+        objectName: "settingsPanel"
+        prefs: prefs
     }
 
     function showSearch() {
@@ -110,6 +125,7 @@ ApplicationWindow {
     Shortcut { sequences: [StandardKey.Find]; context: Qt.ApplicationShortcut; onActivated: win.showSearch() }
     Shortcut { sequence: "L"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: win.listShown = !win.listShown }
     Shortcut { sequence: "C"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: prefs.showCities = !prefs.showCities }
+    Shortcut { sequences: ["S", "Ctrl+,"]; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: settingsPanel.open() }
     Shortcut { sequence: "Left"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: { inertia.stop(); globe.centerLon -= 12 / globe.zoom } }
     Shortcut { sequence: "Right"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: { inertia.stop(); globe.centerLon += 12 / globe.zoom } }
     Shortcut { sequence: "Up"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: { inertia.stop(); globe.centerLat += 8 / globe.zoom } }
@@ -169,7 +185,9 @@ ApplicationWindow {
                 id: globe
                 anchors.fill: parent
                 store: stations
-                accent: theme.accent
+                accent: win.pointColor
+                favoriteColor: prefs.favoriteColor
+                pointScale: prefs.pointScale
                 selectedIndex: win.currentIndex
                 showCities: prefs.showCities
                 labelAvoid: [
@@ -307,7 +325,7 @@ ApplicationWindow {
                     anchors.centerIn: parent
                     width: 14; height: 14; radius: 7
                     color: "transparent"
-                    border.color: theme.accent
+                    border.color: win.pointColor
                     border.width: 2
                 }
                 Rectangle {
@@ -315,7 +333,7 @@ ApplicationWindow {
                     anchors.centerIn: parent
                     width: 14; height: 14; radius: width / 2
                     color: "transparent"
-                    border.color: theme.accent
+                    border.color: win.pointColor
                     border.width: 1.5
                     SequentialAnimation on width {
                         running: player.playing && marker.visible
@@ -426,6 +444,11 @@ ApplicationWindow {
                     text: qsTr("? for shortcuts")
                     font.pixelSize: 12
                     opacity: 0.35
+                }
+                GlyphButton {
+                    glyph: "gear"
+                    tip: qsTr("Settings (S)")
+                    onClicked: settingsPanel.open()
                 }
                 GlyphButton {
                     glyph: "pin"
@@ -759,6 +782,7 @@ ApplicationWindow {
                                 ["/", qsTr("Search")],
                                 ["L", qsTr("Show or hide the station list")],
                                 ["C", qsTr("Show or hide city names")],
+                                ["S", qsTr("Settings")],
                                 ["← → ↑ ↓", qsTr("Turn the globe")],
                                 ["+ / −", qsTr("Zoom in or out")],
                                 ["0", qsTr("Show the whole globe")],

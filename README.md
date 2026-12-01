@@ -22,6 +22,8 @@ the whole window.
 
 It follows the Omarchy theme accent and window rounding live, and speaks the
 language picked under Setup > Language (English, Russian and Spanish so far).
+Settings (S, or the gear) can pick another language for Skywave alone, the
+colour of station and favorite points, their size, and what's shown.
 
 ## Shortcuts
 
@@ -34,6 +36,7 @@ language picked under Setup > Language (English, Russian and Spanish so far).
 | / or Ctrl+F | Search stations, countries, genres |
 | L | Show or hide the station list |
 | C | Show or hide city names |
+| S or Ctrl+, | Settings |
 | ← → ↑ ↓ | Turn the globe |
 | + / − | Zoom in or out |
 | 0 | Show the whole globe |
