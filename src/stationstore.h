@@ -33,6 +33,9 @@ public:
 
     const StationList &stations() const { return m_stations; }
     const QVector<globemath::Vec3> &vectors() const { return m_vectors; }
+    // Which stations the globe draws: every one with coordinates of its own,
+    // and one per country for those placed only by their country.
+    const QVector<bool> &shown() const { return m_shown; }
     int count() const { return m_stations.size(); }
     int mappedCount() const { return m_mapped; }
     int revision() const { return m_revision; }
@@ -64,7 +67,7 @@ public:
     static void place(StationList &stations, const QHash<QString, QPointF> &centroids);
     static QVector<int> searchIndices(const StationList &stations, const QString &query, int limit);
     static QVector<int> nearestIndices(const StationList &stations, double lat, double lon, int limit,
-                                       int exclude = -1);
+                                       int exclude = -1, const QVector<bool> &only = {});
     static QByteArray serialize(const StationList &stations);
     static StationList deserialize(const QByteArray &data);
 
@@ -90,6 +93,9 @@ private:
     StationList m_stations;
     QVector<globemath::Vec3> m_vectors;
     QHash<QString, int> m_byUuid;
+    QVector<bool> m_shown;
+    QHash<QString, QVector<int>> m_byCountry;
+    QHash<QString, int> m_sharedSpot;
     int m_mapped = 0;
     int m_revision = 0;
 

@@ -105,9 +105,13 @@ void StationStore::load() {
     if (cache.exists()) {
         const QString path = cache.absoluteFilePath();
         setStatus(true, 0, {});
-        m_parser.setFuture(QtConcurrent::run([path] {
+        const auto centroids = m_centroids;
+        m_parser.setFuture(QtConcurrent::run([path, centroids] {
             QFile file(path);
-            return file.open(QIODevice::ReadOnly) ? deserialize(file.readAll()) : StationList{};
+            StationList stations = file.open(QIODevice::ReadOnly) ? deserialize(file.readAll()) : StationList{};
+            // Placement is cheap and may have changed since the cache was written.
+            place(stations, centroids);
+            return stations;
         }));
     }
     if (stale)
@@ -276,21 +280,11 @@ void StationStore::place(StationList &stations, const QHash<QString, QPointF> &c
         else
             continue;
 
-        // A sunflower spiral around that point, most popular in the middle,
-        // so every station keeps a spot of its own to point at.
-        QVector<int> &indices = it.value();
-        std::stable_sort(indices.begin(), indices.end(), [&](int a, int b) {
-            return stations[a].votes + stations[a].clicks > stations[b].votes + stations[b].clicks;
-        });
-        for (int k = 0; k < indices.size(); ++k) {
-            const double radius = 0.06 * std::sqrt(k + 0.5);
-            const double angle = k * 2.399963229728653;
-            const double lat = std::clamp(center.x() + radius * std::sin(angle), -89.0, 89.0);
-            double lon = center.y() + radius * std::cos(angle) / std::max(0.2, std::cos(lat * globemath::kDeg));
-            if (lon > 180) lon -= 360;
-            if (lon < -180) lon += 360;
-            stations[indices[k]].lat = lat;
-            stations[indices[k]].lon = lon;
+        // All of them on that one point: the globe draws it once, and
+        // picking it lists the country's stations.
+        for (int index : it.value()) {
+            stations[index].lat = center.x();
+            stations[index].lon = center.y();
         }
     }
 }
@@ -301,16 +295,37 @@ void StationStore::setStations(StationList stations) {
     m_vectors.reserve(m_stations.size());
     m_byUuid.clear();
     m_mapped = 0;
+    m_shown.fill(false, m_stations.size());
+    m_byCountry.clear();
+    m_sharedSpot.clear();
+    QHash<QString, int> representative;
+    auto popularity = [this](int i) { return m_stations[i].votes + m_stations[i].clicks; };
     for (int i = 0; i < m_stations.size(); ++i) {
         const Station &s = m_stations[i];
         m_byUuid.insert(s.uuid, i);
+        if (!s.countryCode.isEmpty())
+            m_byCountry[s.countryCode].append(i);
         if (s.placed()) {
             m_vectors.append(globemath::fromLatLon(s.lat, s.lon));
             ++m_mapped;
+            if (s.exact) {
+                m_shown[i] = true;
+            } else {
+                // Each country's shared point is drawn once, as its most
+                // popular station.
+                ++m_sharedSpot[s.countryCode];
+                const int current = representative.value(s.countryCode, -1);
+                if (current < 0 || popularity(i) > popularity(current))
+                    representative.insert(s.countryCode, i);
+            }
         } else {
             m_vectors.append({qQNaN(), qQNaN(), qQNaN()});
         }
     }
+    for (int i : representative)
+        m_shown[i] = true;
+    for (QVector<int> &list : m_byCountry)
+        std::stable_sort(list.begin(), list.end(), [&](int a, int b) { return popularity(a) > popularity(b); });
     ++m_revision;
     emit stationsChanged();
     emit favoritesChanged();
@@ -344,6 +359,8 @@ QVariantMap StationStore::station(int index) const {
         {"lat", s.placed() ? s.lat : 0.0},
         {"lon", s.placed() ? s.lon : 0.0},
         {"favorite", m_favoriteSet.contains(s.uuid)},
+        // How many stations share this point on the globe.
+        {"spotCount", s.exact || !s.placed() ? 1 : m_sharedSpot.value(s.countryCode, 1)},
     };
 }
 
@@ -389,12 +406,12 @@ QVector<int> StationStore::searchIndices(const StationList &stations, const QStr
 }
 
 QVector<int> StationStore::nearestIndices(const StationList &stations, double lat, double lon, int limit,
-                                          int exclude) {
+                                          int exclude, const QVector<bool> &only) {
     const globemath::Vec3 p = globemath::fromLatLon(lat, lon);
     QVector<QPair<double, int>> scored;
     scored.reserve(stations.size());
     for (int i = 0; i < stations.size(); ++i) {
-        if (i == exclude || !stations[i].placed())
+        if (i == exclude || !stations[i].placed() || (!only.isEmpty() && !only[i]))
             continue;
         const globemath::Vec3 q = globemath::fromLatLon(stations[i].lat, stations[i].lon);
         scored.append({p.x * q.x + p.y * q.y + p.z * q.z, i});
@@ -421,7 +438,19 @@ QVariantList StationStore::nearby(int index, int limit) const {
     if (index < 0 || index >= m_stations.size() || !m_stations[index].placed())
         return out;
     out.append(station(index));
-    for (int i : nearestIndices(m_stations, m_stations[index].lat, m_stations[index].lon, limit - 1, index))
+    const Station &s = m_stations[index];
+    if (!s.exact) {
+        // A country's shared point: that country's stations, most popular first.
+        for (int i : m_byCountry.value(s.countryCode)) {
+            if (out.size() >= limit)
+                break;
+            if (i != index)
+                out.append(station(i));
+        }
+        return out;
+    }
+    // Stations of their own nearby, and the shared points of nearby countries.
+    for (int i : nearestIndices(m_stations, s.lat, s.lon, limit - 1, index, m_shown))
         out.append(station(i));
     return out;
 }

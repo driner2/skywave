@@ -333,13 +333,19 @@ ApplicationWindow {
                     id: tipColumn
                     anchors.centerIn: parent
                     spacing: 1
+                    // A country's shared point names the country and how
+                    // many stations it holds; any other, the station.
                     Label {
-                        text: hoverTip.info ? hoverTip.info.name : ""
+                        text: !hoverTip.info ? "" : (hoverTip.info.spotCount > 1 ? hoverTip.info.country : hoverTip.info.name)
                         font.pixelSize: 13
                         font.weight: Font.DemiBold
                     }
                     Label {
-                        text: hoverTip.info ? hoverTip.info.country : ""
+                        text: {
+                            translator.language
+                            if (!hoverTip.info) return ""
+                            return hoverTip.info.spotCount > 1 ? qsTr("%Ln stations", "", hoverTip.info.spotCount) : hoverTip.info.country
+                        }
                         font.pixelSize: 11
                         opacity: 0.6
                         visible: text !== ""

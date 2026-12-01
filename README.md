@@ -7,10 +7,11 @@ of light, and you're listening. Skywave loads the whole
 [Radio Browser](https://www.radio-browser.info) directory (about 54,000
 stations), caches it, and refreshes it weekly.
 
-Stations with coordinates of their own sit exactly there. The rest are placed
-around their country's centre (where that country's other stations are), so
-they're all on the map; the player marks those as "location approximate".
-Stations with no country at all can still be found by searching.
+Stations with coordinates of their own are a point each. The rest share one
+point per country (where that country's other stations are): hover it to see
+how many, click it to hear the most popular and list them all. The player
+marks those as "location approximate". Stations with no country at all can
+still be found by searching.
 
 Zoom in and the Earth sharpens: Skywave fetches NASA's Blue Marble Next
 Generation tiles (down to about 500 m a pixel) for what's on screen, keeps

@@ -63,22 +63,45 @@ private slots:
         QVERIFY(!stations[find(stations, "e")].exact);
     }
 
-    void placeUsesCentroidsAndSpreadsStations() {
+    void placePutsACountrysStationsOnOnePoint() {
         const StationList stations = placedPage();
         const Station &delta = stations[find(stations, "d")], &epsilon = stations[find(stations, "e")];
         QVERIFY(delta.placed() && epsilon.placed());
         QVERIFY(!delta.exact && !epsilon.exact);
-        // Both near Andorra's centre, but not on the same spot.
-        QVERIFY(globemath::distanceKm(delta.lat, delta.lon, 42.546245, 1.601554) < 30);
-        QVERIFY(globemath::distanceKm(epsilon.lat, epsilon.lon, 42.546245, 1.601554) < 30);
-        QVERIFY(delta.lat != epsilon.lat || delta.lon != epsilon.lon);
-        // The more popular one sits closer to the middle.
-        QVERIFY(globemath::distanceKm(epsilon.lat, epsilon.lon, 42.546245, 1.601554) <
-                globemath::distanceKm(delta.lat, delta.lon, 42.546245, 1.601554));
+        // Both on Andorra's point, from the centroid table.
+        QCOMPARE(delta.lat, 42.546245);
+        QCOMPARE(delta.lon, 1.601554);
+        QCOMPARE(epsilon.lat, delta.lat);
+        QCOMPARE(epsilon.lon, delta.lon);
         // No country, no place on the globe.
         QVERIFY(!stations[find(stations, "f")].placed());
         // Exact coordinates are left alone.
         QCOMPARE(stations[find(stations, "c")].lat, 50.11);
+    }
+
+    void globeShowsOnePointPerCountry() {
+        QTemporaryDir dir;
+        StationStore store(dir.filePath("cache"), dir.filePath("data"), ":/none");
+        StationList stations = StationStore::parse(page());
+        StationStore::place(stations, centroids());
+        store.setStations(stations);
+        const auto &shown = store.shown();
+        // Every exact station, and Andorra once: as Epsilon, its most popular.
+        QVERIFY(shown[store.indexOf("a")] && shown[store.indexOf("b")] && shown[store.indexOf("c")]);
+        QVERIFY(shown[store.indexOf("e")]);
+        QVERIFY(!shown[store.indexOf("d")]);
+        QVERIFY(!shown[store.indexOf("f")]);
+        QCOMPARE(store.station(store.indexOf("e"))["spotCount"].toInt(), 2);
+        QCOMPARE(store.station(store.indexOf("a"))["spotCount"].toInt(), 1);
+        // Picking Andorra's point lists Andorra's stations, most popular first.
+        const QVariantList andorra = store.nearby(store.indexOf("d"));
+        QCOMPARE(andorra.size(), 2);
+        QCOMPARE(andorra[0].toMap()["uuid"].toString(), QString("d"));
+        QCOMPARE(andorra[1].toMap()["uuid"].toString(), QString("e"));
+        // Near Berlin: the German stations and Andorra's single point.
+        const QVariantList berlin = store.nearby(store.indexOf("a"));
+        QCOMPARE(berlin.size(), 4);
+        QCOMPARE(berlin.last().toMap()["uuid"].toString(), QString("e"));
     }
 
     void placePrefersTheCountrysOwnStations() {
@@ -92,7 +115,8 @@ private slots:
         StationStore::place(stations, centroids());
         // The median of Berlin, Munich and Frankfurt, not the centroid table.
         const Station &placed = stations.last();
-        QVERIFY(globemath::distanceKm(placed.lat, placed.lon, 50.11, 11.58) < 20);
+        QCOMPARE(placed.lat, 50.11);
+        QCOMPARE(placed.lon, 11.58);
     }
 
     void searchRanksNameMatchesFirst() {

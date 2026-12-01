@@ -121,11 +121,12 @@ int GlobeView::stationAt(double x, double y, double reach) const {
     const View view(m_centerLat, m_centerLon);
     const double r = radius(), cx = width() / 2, cy = height() / 2;
     const auto &vectors = m_store->vectors();
+    const auto &shown = m_store->shown();
     int best = -1;
     double bestDistance = reach * reach;
     for (int i = 0; i < vectors.size(); ++i) {
         const Vec3 &w = vectors[i];
-        if (qIsNaN(w.x))
+        if (qIsNaN(w.x) || !shown[i])
             continue;
         const Vec3 v = view.toView(w);
         if (v.z <= 0.05)
@@ -371,26 +372,25 @@ void GlobeView::renderStations(QImage &frame, double cx, double cy, double r, do
     const double falloff2 = size * size * 2.2;
     const double accent[3] = {double(m_accent.red()), double(m_accent.green()), double(m_accent.blue())};
     const double white[3] = {255, 255, 255};
-    // Faint when the whole world is in view, where thousands overlap, and
-    // fully lit once they're far enough apart to pick one.
-    const double zoomed = std::clamp(0.28 + 0.2 * (m_zoom - 1), 0.28, 0.95);
-    // Stations placed only by their country sit on an even spiral; close up
-    // that reads as a grid laid over the land, so they fade as you zoom in.
-    const double approximate = 0.45 * std::clamp(1.3 - 0.06 * m_zoom, 0.22, 1.0);
+    // A little softer when the whole world is in view, where Europe's
+    // stations crowd together, and fully lit once they're apart.
+    const double zoomed = std::clamp(0.6 + 0.12 * (m_zoom - 1), 0.6, 0.95);
 
     // Favorites, looked up once per frame rather than once per station.
     QVector<bool> favorites(vectors.size(), false);
     for (const QVariant &favorite : m_store->favorites())
         favorites[favorite.toMap().value("index").toInt()] = true;
 
-    auto plot = [&](double sx, double sy, double strength, const double *color) {
-        const int x0 = int(sx) - reach, x1 = int(sx) + reach, y0 = int(sy) - reach, y1 = int(sy) + reach;
+    auto plot = [&](double sx, double sy, double strength, const double *color, double scale) {
+        const int spread = int(std::ceil(reach * scale));
+        const double falloff = falloff2 * scale * scale;
+        const int x0 = int(sx) - spread, x1 = int(sx) + spread, y0 = int(sy) - spread, y1 = int(sy) + spread;
         for (int y = std::max(0, y0); y <= std::min(height - 1, y1); ++y) {
             QRgb *line = reinterpret_cast<QRgb *>(frame.scanLine(y));
             for (int x = std::max(0, x0); x <= std::min(width - 1, x1); ++x) {
                 const double ddx = x + 0.5 - sx, ddy = y + 0.5 - sy;
                 // A soft round falloff, cheaper than a Gaussian.
-                const double t = 1 - (ddx * ddx + ddy * ddy) / falloff2;
+                const double t = 1 - (ddx * ddx + ddy * ddy) / falloff;
                 if (t <= 0)
                     continue;
                 const double a = strength * t * t;
@@ -407,9 +407,10 @@ void GlobeView::renderStations(QImage &frame, double cx, double cy, double r, do
         }
     };
 
+    const auto &shown = m_store->shown();
     for (int i = 0; i < vectors.size(); ++i) {
         const Vec3 &w = vectors[i];
-        if (qIsNaN(w.x))
+        if (qIsNaN(w.x) || !shown[i])
             continue;
         const Vec3 v = view.toView(w);
         if (v.z <= 0.03)
@@ -419,8 +420,10 @@ void GlobeView::renderStations(QImage &frame, double cx, double cy, double r, do
             continue;
         // Dimmer toward the limb, and a little dimmer where the spot is only
         // the country's, not the station's own.
-        const double strength = (stations[i].exact ? 1.0 : approximate) * zoomed * smoothstep(0.03, 0.3, v.z);
+        const double strength = zoomed * smoothstep(0.03, 0.3, v.z);
         const bool favorite = favorites[i];
-        plot(sx, sy, favorite ? 0.95 : strength, favorite ? white : accent);
+        // A country's shared point stands for many stations: a bit bigger.
+        plot(sx, sy, favorite ? 0.95 : (stations[i].exact ? strength : std::min(1.0, strength * 1.6)),
+             favorite ? white : accent, stations[i].exact ? 1.0 : 1.5);
     }
 }
