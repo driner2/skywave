@@ -104,6 +104,10 @@ private:
     QColor m_accent = QColor("#FFD60A");
     int m_selected = -1;
     bool m_showCities = true;
+    // City names drawn once with their outline, by city, and reused every
+    // frame; drawing text outlines afresh each frame was far too slow.
+    mutable QHash<int, QImage> m_labelSprites;
+    mutable double m_labelDpr = 0;
     QColor m_favoriteColor = Qt::white;
     double m_pointScale = 1.0;
     QVariantList m_labelAvoid;

@@ -254,6 +254,11 @@ void GlobeView::drawCityLabels(QPainter *painter) const {
     const View view(m_centerLat, m_centerLon);
     const double r = radius(), cx = width() / 2, cy = height() / 2;
     const int threshold = labelThreshold(m_zoom);
+    const double dpr = window() ? window()->effectiveDevicePixelRatio() : 1.0;
+    if (dpr != m_labelDpr) {
+        m_labelSprites.clear();
+        m_labelDpr = dpr;
+    }
 
     QFont regular = QGuiApplication::font();
     regular.setPixelSize(11);
@@ -261,6 +266,36 @@ void GlobeView::drawCityLabels(QPainter *painter) const {
     capital.setPixelSize(12);
     capital.setWeight(QFont::DemiBold);
     const QFontMetricsF regularMetrics(regular), capitalMetrics(capital);
+    const double pad = 2; // room for the outline around the text
+
+    // White text in a dark outline, so it reads on bright desert and dark
+    // sea; the outline is the text drawn dark around itself.
+    auto sprite = [&](int index, const City &city) -> const QImage & {
+        auto it = m_labelSprites.find(index);
+        if (it != m_labelSprites.end())
+            return *it;
+        const bool bold = city.kind == 2;
+        const QFontMetricsF &metrics = bold ? capitalMetrics : regularMetrics;
+        const QSizeF size(metrics.horizontalAdvance(city.name) + 2 * pad, metrics.height() + 2 * pad);
+        QImage image((size * dpr).toSize() + QSize(1, 1), QImage::Format_ARGB32_Premultiplied);
+        image.setDevicePixelRatio(dpr);
+        image.fill(Qt::transparent);
+        QPainter p(&image);
+        p.setFont(bold ? capital : regular);
+        const QPointF origin(pad, pad + metrics.ascent());
+        p.setPen(QColor(0, 0, 0, 150));
+        for (double ox : {-1.2, 0.0, 1.2})
+            for (double oy : {-1.2, 0.0, 1.2})
+                if (ox != 0 || oy != 0)
+                    p.drawText(origin + QPointF(ox, oy), city.name);
+        p.setPen(QColor(255, 255, 255, 240));
+        p.drawText(origin, city.name);
+        p.end();
+        // A rough cap; a few thousand small images are a few megabytes.
+        if (m_labelSprites.size() > 4000)
+            m_labelSprites.clear();
+        return *m_labelSprites.insert(index, image);
+    };
 
     // Biggest first; a label only goes where nothing is yet, checked on a
     // coarse grid of taken cells.
@@ -279,17 +314,17 @@ void GlobeView::drawCityLabels(QPainter *painter) const {
             for (int x = std::max(0, int(box.left() / cell)); x <= std::min(columns - 1, int(box.right() / cell)); ++x)
                 taken[y * columns + x] = true;
     };
-
     for (const QVariant &rect : m_labelAvoid)
         take(rect.toRectF().adjusted(-4, -4, 4, 4));
 
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing);
-    QPainterPath text;
-    QVector<QPointF> dots;
+    painter->setPen(Qt::NoPen);
+    const QVector<City> &all = cities();
     int placed = 0;
-    for (const City &city : cities()) {
-        if (city.population < threshold || placed >= 400)
+    for (int i = 0; i < all.size() && placed < 400; ++i) {
+        const City &city = all[i];
+        if (city.population < threshold)
             break;
         const Vec3 v = view.toView(city.position);
         if (v.z < 0.15)
@@ -297,30 +332,23 @@ void GlobeView::drawCityLabels(QPainter *painter) const {
         const double x = cx + v.x * r, y = cy - v.y * r;
         if (x < 0 || y < 0 || x > width() || y > height())
             continue;
-        const bool bold = city.kind == 2;
-        const QFontMetricsF &metrics = bold ? capitalMetrics : regularMetrics;
-        const QRectF box(x - 3, y - metrics.height() / 2, metrics.horizontalAdvance(city.name) + 10, metrics.height());
+        const QFontMetricsF &metrics = city.kind == 2 ? capitalMetrics : regularMetrics;
+        // Measure before drawing: most candidates lose to a bigger neighbour.
+        const auto cached = m_labelSprites.constFind(i);
+        const double textWidth = cached != m_labelSprites.constEnd()
+                                     ? cached->width() / dpr - 2 * pad
+                                     : metrics.horizontalAdvance(city.name);
+        const QRectF box(x - 3, y - metrics.height() / 2, textWidth + 10, metrics.height());
         if (!free(box))
             continue;
         take(box);
-        dots.append(QPointF(x, y));
-        QPainterPath label;
-        label.addText(QPointF(x + 6, y + metrics.ascent() / 2 - 1), bold ? capital : regular, city.name);
-        text.addPath(label);
         ++placed;
-    }
-    // A dark outline under white text reads on bright desert and dark sea.
-    painter->setPen(QPen(QColor(0, 0, 0, 170), 3, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-    painter->setBrush(Qt::NoBrush);
-    painter->drawPath(text);
-    painter->setPen(Qt::NoPen);
-    painter->setBrush(QColor(255, 255, 255, 235));
-    painter->drawPath(text);
-    for (const QPointF &dot : dots) {
+        const QImage &label = sprite(i, city);
+        painter->drawImage(QPointF(x + 6 - pad, y - (metrics.height() / 2) - pad), label);
         painter->setBrush(QColor(0, 0, 0, 150));
-        painter->drawEllipse(dot, 2.6, 2.6);
+        painter->drawEllipse(QPointF(x, y), 2.6, 2.6);
         painter->setBrush(QColor(255, 255, 255, 235));
-        painter->drawEllipse(dot, 1.6, 1.6);
+        painter->drawEllipse(QPointF(x, y), 1.6, 1.6);
     }
     painter->restore();
 }

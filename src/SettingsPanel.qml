@@ -78,6 +78,10 @@ Popup {
 
     contentItem: ColumnLayout {
         spacing: 10
+        // Popups sit outside the window's mirrored root, so mirror here too
+        // for right-to-left languages.
+        LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+        LayoutMirroring.childrenInherit: true
 
         Label {
             text: qsTr("Settings")
@@ -91,12 +95,18 @@ Popup {
             Layout.fillWidth: true
             // The model is the codes, which never change, so switching the
             // language (and so retranslating) keeps the selection.
-            model: ["", "en", "ru", "es"]
+            model: ["", "en", "de", "fr", "es", "it", "pt", "nl", "sv", "pl", "uk", "ru", "tr", "ar",
+                    "zh-CN", "ja", "ko"]
+            // Language names stay in their own language, as everywhere.
+            readonly property var names: ({
+                "en": "English", "de": "Deutsch", "fr": "Français", "es": "Español", "it": "Italiano",
+                "pt": "Português", "nl": "Nederlands", "sv": "Svenska", "pl": "Polski", "uk": "Українська",
+                "ru": "Русский", "tr": "Türkçe", "ar": "العربية", "zh-CN": "简体中文", "ja": "日本語",
+                "ko": "한국어"
+            })
             function nameOf(code) {
                 translator.language
-                // Language names stay in their own language, as everywhere.
-                return code === "" ? qsTr("Same as Omarchy")
-                     : ({ "en": "English", "ru": "Русский", "es": "Español" })[code]
+                return code === "" ? qsTr("Same as Omarchy") : names[code]
             }
             currentIndex: Math.max(0, model.indexOf(popup.prefs.language))
             displayText: nameOf(model[currentIndex])

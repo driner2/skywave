@@ -21,7 +21,9 @@ towns of 15,000 people (C turns them off). Press L to put the station list away 
 the whole window.
 
 It follows the Omarchy theme accent and window rounding live, and speaks the
-language picked under Setup > Language (English, Russian and Spanish so far).
+language picked under Setup > Language: English, German, French, Spanish,
+Italian, Portuguese, Dutch, Swedish, Polish, Ukrainian, Russian, Turkish,
+Arabic (right to left), Simplified Chinese, Japanese and Korean.
 Settings (S, or the gear) can pick another language for Skywave alone, the
 colour of station and favorite points, their size, and what's shown.
 

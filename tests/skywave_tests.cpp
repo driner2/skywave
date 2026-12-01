@@ -318,18 +318,30 @@ private slots:
     }
 
     void shippedCatalogsCoverEveryString() {
-        // Every Russian and Spanish catalog has the same keys, and plural
-        // entries carry the forms their language needs.
+        // Every catalog has every string Russian has, and each counted string
+        // carries the plural forms its language needs.
         auto load = [](const QString &code) {
             QFile file(QString(SRCDIR "/../src/i18n/%1.json").arg(code));
             if (!file.open(QIODevice::ReadOnly))
                 return QJsonObject();
             return QJsonDocument::fromJson(file.readAll()).object();
         };
-        const QJsonObject ru = load("ru"), es = load("es");
-        QVERIFY(!ru.isEmpty() && !es.isEmpty());
-        const QStringList ruKeys = ru.keys(), esKeys = es.keys();
-        QCOMPARE(QSet<QString>(ruKeys.begin(), ruKeys.end()), QSet<QString>(esKeys.begin(), esKeys.end()));
+        const QJsonObject ru = load("ru");
+        QVERIFY(!ru.isEmpty());
+        const QStringList ruKeys = ru.keys();
+        const QSet<QString> expected(ruKeys.begin(), ruKeys.end());
+        for (const QString &code : {"es", "de", "fr", "it", "pt", "nl", "sv", "pl", "uk", "tr", "ar", "zh-CN",
+                                    "ja", "ko"}) {
+            const QJsonObject catalog = load(code);
+            const QStringList keys = catalog.keys();
+            QVERIFY2(QSet<QString>(keys.begin(), keys.end()) == expected, qPrintable(code));
+            const QJsonObject stations = catalog.value("%Ln stations").toObject();
+            for (long long n : {0LL, 1LL, 2LL, 3LL, 5LL, 11LL, 21LL, 22LL, 25LL, 100LL, 1000000LL}) {
+                const QString form = Translator::pluralCategory(code, n);
+                QVERIFY2(stations.contains(form) || stations.contains("other"),
+                         qPrintable(code + ": no " + form));
+            }
+        }
         for (const char *form : {"one", "few", "many"})
             QVERIFY(ru.value("%Ln stations").toObject().contains(form));
     }
