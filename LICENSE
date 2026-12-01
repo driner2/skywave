@@ -27,6 +27,7 @@ The Earth image (src/assets/earth.jpg) and the tiles fetched at runtime are
 "Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains
 modified Copernicus Sentinel data 2025)", licensed under Creative Commons
 Attribution-NonCommercial-ShareAlike 4.0; they are not covered by the MIT
-license above and may not be used commercially. Country centres (src/assets/centroids.json)
+license above and may not be used commercially. City names and positions
+(src/assets/cities.tsv) come from GeoNames (geonames.org), CC BY 4.0. Country centres (src/assets/centroids.json)
 come from Google's public DSPL countries table. Station data comes from Radio
 Browser (radio-browser.info) at runtime.

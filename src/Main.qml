@@ -28,6 +28,7 @@ ApplicationWindow {
     Settings {
         id: prefs
         property bool listShown: true
+        property bool showCities: true
     }
 
     function showSearch() {
@@ -108,6 +109,7 @@ ApplicationWindow {
     Shortcut { sequence: "/"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: win.showSearch() }
     Shortcut { sequences: [StandardKey.Find]; context: Qt.ApplicationShortcut; onActivated: win.showSearch() }
     Shortcut { sequence: "L"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: win.listShown = !win.listShown }
+    Shortcut { sequence: "C"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: prefs.showCities = !prefs.showCities }
     Shortcut { sequence: "Left"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: { inertia.stop(); globe.centerLon -= 12 / globe.zoom } }
     Shortcut { sequence: "Right"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: { inertia.stop(); globe.centerLon += 12 / globe.zoom } }
     Shortcut { sequence: "Up"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: { inertia.stop(); globe.centerLat += 8 / globe.zoom } }
@@ -169,6 +171,14 @@ ApplicationWindow {
                 store: stations
                 accent: theme.accent
                 selectedIndex: win.currentIndex
+                showCities: prefs.showCities
+                labelAvoid: [
+                    Qt.rect(titleBlock.x, titleBlock.y, titleBlock.width, titleBlock.height),
+                    Qt.rect(topRow.x, topRow.y, topRow.width, topRow.height),
+                    Qt.rect(zoomColumn.x, zoomColumn.y, zoomColumn.width, zoomColumn.height),
+                    Qt.rect(attribution.x, attribution.y, attribution.width, attribution.height),
+                    nowPlaying.visible ? Qt.rect(nowPlaying.x, nowPlaying.y, nowPlaying.width, nowPlaying.height) : Qt.rect(0, 0, 0, 0)
+                ]
                 focus: true
 
                 // Drag to turn the globe, with a little momentum on release.
@@ -367,6 +377,7 @@ ApplicationWindow {
 
             // Title and the size of the directory, or how the download goes.
             Column {
+                id: titleBlock
                 anchors.left: parent.left
                 anchors.top: parent.top
                 anchors.margins: 22
@@ -404,6 +415,7 @@ ApplicationWindow {
             }
 
             Row {
+                id: topRow
                 anchors.right: parent.right
                 anchors.top: parent.top
                 anchors.topMargin: 12
@@ -414,6 +426,12 @@ ApplicationWindow {
                     text: qsTr("? for shortcuts")
                     font.pixelSize: 12
                     opacity: 0.35
+                }
+                GlyphButton {
+                    glyph: "pin"
+                    glyphColor: prefs.showCities ? theme.accent : Material.foreground
+                    tip: prefs.showCities ? qsTr("Hide city names (C)") : qsTr("Show city names (C)")
+                    onClicked: prefs.showCities = !prefs.showCities
                 }
                 GlyphButton {
                     glyph: "list"
@@ -573,6 +591,7 @@ ApplicationWindow {
 
             // Zoom and spin, bottom right of the globe.
             Column {
+                id: zoomColumn
                 anchors.right: parent.right
                 anchors.bottom: attribution.top
                 anchors.rightMargin: 18
@@ -739,6 +758,7 @@ ApplicationWindow {
                                 ["F", qsTr("Add or remove favorite")],
                                 ["/", qsTr("Search")],
                                 ["L", qsTr("Show or hide the station list")],
+                                ["C", qsTr("Show or hide city names")],
                                 ["← → ↑ ↓", qsTr("Turn the globe")],
                                 ["+ / −", qsTr("Zoom in or out")],
                                 ["0", qsTr("Show the whole globe")],
@@ -777,7 +797,7 @@ ApplicationWindow {
                         opacity: 0.55
                     }
                     Label {
-                        text: qsTr("Stations: Radio Browser (radio-browser.info). Earth: Sentinel-2 cloudless by EOX.")
+                        text: qsTr("Stations: Radio Browser (radio-browser.info). Earth: Sentinel-2 cloudless by EOX. Cities: GeoNames.")
                         font.pixelSize: 11
                         opacity: 0.4
                     }

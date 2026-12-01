@@ -3,7 +3,7 @@ import QtQuick.Controls
 import QtQuick.Controls.Material
 
 // A round, flat button with a small vector glyph, drawn here so it looks the
-// same with any font: play, pause, star, starOutline, dice, speaker, muted, list.
+// same with any font: play, pause, star, starOutline, dice, speaker, muted, list, pin.
 RoundButton {
     id: control
     property string glyph: "play"
@@ -81,6 +81,13 @@ RoundButton {
                         ctx.beginPath(); ctx.arc(w * 0.12, ly, w * 0.07, 0, Math.PI * 2); ctx.fill()
                         ctx.beginPath(); ctx.moveTo(w * 0.32, ly); ctx.lineTo(w * 0.92, ly); ctx.stroke()
                     }
+                    break
+                case "pin":
+                    ctx.beginPath()
+                    ctx.arc(w * 0.5, h * 0.38, w * 0.3, Math.PI * 0.85, Math.PI * 2.15)
+                    ctx.lineTo(w * 0.5, h * 0.95)
+                    ctx.closePath(); ctx.stroke()
+                    ctx.beginPath(); ctx.arc(w * 0.5, h * 0.38, w * 0.1, 0, Math.PI * 2); ctx.fill()
                     break
                 case "muted":
                     speaker()

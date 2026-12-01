@@ -16,7 +16,8 @@ still be found by searching.
 Zoom in and the Earth sharpens: Skywave fetches Sentinel-2 cloudless 2025
 imagery by EOX for what's on screen, down to about 10 m a pixel (city blocks,
 fields, roads), keeps it in `~/.cache/skywave/s2tiles` (up to about 300 MB),
-and falls back to the built-in map offline. Press L to put the station list away and give the globe
+and falls back to the built-in map offline. City names come in as you zoom in, from megacities on the whole globe down to
+towns of 15,000 people (C turns them off). Press L to put the station list away and give the globe
 the whole window.
 
 It follows the Omarchy theme accent and window rounding live, and speaks the
@@ -32,6 +33,7 @@ language picked under Setup > Language (English, Russian and Spanish so far).
 | F | Add or remove favorite |
 | / or Ctrl+F | Search stations, countries, genres |
 | L | Show or hide the station list |
+| C | Show or hide city names |
 | ← → ↑ ↓ | Turn the globe |
 | + / − | Zoom in or out |
 | 0 | Show the whole globe |
@@ -75,6 +77,7 @@ Station data: [Radio Browser](https://www.radio-browser.info), a community
 database. Skywave reports plays to it as its API asks. Earth: [Sentinel-2 cloudless 2025](https://s2maps.eu) by EOX IT Services
 GmbH (contains modified Copernicus Sentinel data 2025), licensed CC BY-NC-SA
 4.0, so Skywave's imagery is for non-commercial use; the built-in map is
-stitched from the same tiles. Country centres: Google's public
+stitched from the same tiles. City names:
+[GeoNames](https://www.geonames.org) (CC BY 4.0). Country centres: Google's public
 DSPL countries table. Theme and translation code follow Omacut and Monologue
 (MIT, David Heinemeier Hansson).

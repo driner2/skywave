@@ -7,6 +7,7 @@
 
 #include "earthtiles.h"
 #include "globemath.h"
+#include "globeview.h"
 #include "player.h"
 #include "stationstore.h"
 #include "theme.h"
@@ -252,6 +253,38 @@ private slots:
         QVERIFY(tiles.tile(key));
         QCOMPARE(tiles.tile(key)->size(), QSize(256, 256));
         QVERIFY(!tiles.tile(EarthTiles::key(9, 300, 901)));
+    }
+
+    void citiesParse() {
+        const QByteArray tsv = "# header\nTokyo\t35.6895\t139.6917\t8336599\t2\n"
+                               "Gandia\t38.9667\t-0.1833\t73829\t0\nbroken line\n";
+        const auto cities = GlobeView::parseCities(tsv);
+        QCOMPARE(cities.size(), 2);
+        QCOMPARE(cities[0].name, QString("Tokyo"));
+        QCOMPARE(cities[0].kind, 2);
+        QCOMPARE(cities[1].population, 73829);
+        QVERIFY(std::abs(globemath::latOf(cities[1].position) - 38.9667) < 1e-9);
+    }
+
+    void shippedCitiesAreBiggestFirst() {
+        QFile file(SRCDIR "/../src/assets/cities.tsv");
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const auto cities = GlobeView::parseCities(file.readAll());
+        QVERIFY(cities.size() > 30000);
+        for (int i = 1; i < cities.size(); ++i)
+            QVERIFY(cities[i - 1].population >= cities[i].population);
+        // Every country's capital is marked, Moscow among them.
+        bool moscow = false;
+        for (const auto &city : cities)
+            if (city.name == "Moscow" && city.kind == 2)
+                moscow = true;
+        QVERIFY(moscow);
+    }
+
+    void moreCitiesAsYouZoomIn() {
+        QVERIFY(GlobeView::labelThreshold(1) >= 1000000);
+        QVERIFY(GlobeView::labelThreshold(5) < GlobeView::labelThreshold(2));
+        QCOMPARE(GlobeView::labelThreshold(100), 15000);
     }
 
     void icyTitleParses() {

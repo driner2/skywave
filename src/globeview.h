@@ -23,6 +23,9 @@ class GlobeView : public QQuickPaintedItem {
     Q_PROPERTY(int viewRevision READ viewRevision NOTIFY viewChanged)
     Q_PROPERTY(QColor accent READ accent WRITE setAccent NOTIFY accentChanged)
     Q_PROPERTY(int selectedIndex READ selectedIndex WRITE setSelectedIndex NOTIFY selectedIndexChanged)
+    Q_PROPERTY(bool showCities READ showCities WRITE setShowCities NOTIFY showCitiesChanged)
+    // Rectangles where the window's own controls sit; no labels go there.
+    Q_PROPERTY(QVariantList labelAvoid READ labelAvoid WRITE setLabelAvoid NOTIFY labelAvoidChanged)
 
 public:
     explicit GlobeView(QQuickItem *parent = nullptr);
@@ -42,6 +45,22 @@ public:
     void setAccent(const QColor &accent);
     int selectedIndex() const { return m_selected; }
     void setSelectedIndex(int index);
+    bool showCities() const { return m_showCities; }
+    void setShowCities(bool show);
+    QVariantList labelAvoid() const { return m_labelAvoid; }
+    void setLabelAvoid(const QVariantList &rects);
+
+    struct City {
+        QString name;
+        globemath::Vec3 position;
+        int population = 0;
+        int kind = 0; // 2 a country's capital, 1 a region's
+    };
+    // GeoNames' towns of 15,000 people and up, biggest first.
+    static const QVector<City> &cities();
+    static QVector<City> parseCities(const QByteArray &tsv);
+    // Fewest people a town needs to be labelled at this zoom.
+    static int labelThreshold(double zoom);
 
     // The nearest station drawn within `reach` logical pixels of (x, y), or -1.
     Q_INVOKABLE int stationAt(double x, double y, double reach = 12) const;
@@ -59,11 +78,14 @@ signals:
     void viewChanged();
     void accentChanged();
     void selectedIndexChanged();
+    void showCitiesChanged();
+    void labelAvoidChanged();
 
 private:
     void touch();
     void renderSphere(QImage &frame, double cx, double cy, double r) const;
     void renderStations(QImage &frame, double cx, double cy, double r, double dpr) const;
+    void drawCityLabels(QPainter *painter) const;
 
     QPointer<StationStore> m_store;
     double m_centerLat = 25;
@@ -72,6 +94,8 @@ private:
     int m_viewRevision = 0;
     QColor m_accent = QColor("#FFD60A");
     int m_selected = -1;
+    bool m_showCities = true;
+    QVariantList m_labelAvoid;
     QImage m_frame;
     EarthTiles *m_tiles = nullptr;
 };

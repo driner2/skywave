@@ -1,6 +1,10 @@
 #include "globeview.h"
 
+#include <QFile>
+#include <QFontMetricsF>
+#include <QGuiApplication>
 #include <QPainter>
+#include <QPainterPath>
 #include <QQuickWindow>
 #include <QtConcurrent>
 #include <algorithm>
@@ -177,6 +181,131 @@ void GlobeView::paint(QPainter *painter) {
     renderSphere(m_frame, cx, cy, r);
     renderStations(m_frame, cx, cy, r, dpr);
     painter->drawImage(QRectF(0, 0, width(), height()), m_frame);
+    if (m_showCities)
+        drawCityLabels(painter);
+}
+
+void GlobeView::setShowCities(bool show) {
+    if (show == m_showCities)
+        return;
+    m_showCities = show;
+    emit showCitiesChanged();
+    update();
+}
+
+void GlobeView::setLabelAvoid(const QVariantList &rects) {
+    if (rects == m_labelAvoid)
+        return;
+    m_labelAvoid = rects;
+    emit labelAvoidChanged();
+    update();
+}
+
+const QVector<GlobeView::City> &GlobeView::cities() {
+    static const QVector<City> list = [] {
+        QFile file(":/assets/cities.tsv");
+        return file.open(QIODevice::ReadOnly) ? parseCities(file.readAll()) : QVector<City>{};
+    }();
+    return list;
+}
+
+QVector<GlobeView::City> GlobeView::parseCities(const QByteArray &tsv) {
+    QVector<City> out;
+    for (const QByteArray &line : tsv.split('\n')) {
+        if (line.isEmpty() || line.startsWith('#'))
+            continue;
+        const QList<QByteArray> f = line.split('\t');
+        if (f.size() < 5)
+            continue;
+        City city;
+        city.name = QString::fromUtf8(f[0]);
+        city.position = fromLatLon(f[1].toDouble(), f[2].toDouble());
+        city.population = f[3].toInt();
+        city.kind = f[4].toInt();
+        out.append(city);
+    }
+    return out;
+}
+
+int GlobeView::labelThreshold(double zoom) {
+    // The whole globe: only megacities. Each step in shows smaller towns,
+    // down to the smallest in the list once you're looking at a region.
+    return int(std::max(15000.0, 4.0e6 / (zoom * zoom)));
+}
+
+void GlobeView::drawCityLabels(QPainter *painter) const {
+    const View view(m_centerLat, m_centerLon);
+    const double r = radius(), cx = width() / 2, cy = height() / 2;
+    const int threshold = labelThreshold(m_zoom);
+
+    QFont regular = QGuiApplication::font();
+    regular.setPixelSize(11);
+    QFont capital = regular;
+    capital.setPixelSize(12);
+    capital.setWeight(QFont::DemiBold);
+    const QFontMetricsF regularMetrics(regular), capitalMetrics(capital);
+
+    // Biggest first; a label only goes where nothing is yet, checked on a
+    // coarse grid of taken cells.
+    const int cell = 6;
+    const int columns = int(width() / cell) + 2, rows = int(height() / cell) + 2;
+    QVector<bool> taken(columns * rows, false);
+    auto free = [&](const QRectF &box) {
+        for (int y = std::max(0, int(box.top() / cell)); y <= std::min(rows - 1, int(box.bottom() / cell)); ++y)
+            for (int x = std::max(0, int(box.left() / cell)); x <= std::min(columns - 1, int(box.right() / cell)); ++x)
+                if (taken[y * columns + x])
+                    return false;
+        return true;
+    };
+    auto take = [&](const QRectF &box) {
+        for (int y = std::max(0, int(box.top() / cell)); y <= std::min(rows - 1, int(box.bottom() / cell)); ++y)
+            for (int x = std::max(0, int(box.left() / cell)); x <= std::min(columns - 1, int(box.right() / cell)); ++x)
+                taken[y * columns + x] = true;
+    };
+
+    for (const QVariant &rect : m_labelAvoid)
+        take(rect.toRectF().adjusted(-4, -4, 4, 4));
+
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing);
+    QPainterPath text;
+    QVector<QPointF> dots;
+    int placed = 0;
+    for (const City &city : cities()) {
+        if (city.population < threshold || placed >= 400)
+            break;
+        const Vec3 v = view.toView(city.position);
+        if (v.z < 0.15)
+            continue;
+        const double x = cx + v.x * r, y = cy - v.y * r;
+        if (x < 0 || y < 0 || x > width() || y > height())
+            continue;
+        const bool bold = city.kind == 2;
+        const QFontMetricsF &metrics = bold ? capitalMetrics : regularMetrics;
+        const QRectF box(x - 3, y - metrics.height() / 2, metrics.horizontalAdvance(city.name) + 10, metrics.height());
+        if (!free(box))
+            continue;
+        take(box);
+        dots.append(QPointF(x, y));
+        QPainterPath label;
+        label.addText(QPointF(x + 6, y + metrics.ascent() / 2 - 1), bold ? capital : regular, city.name);
+        text.addPath(label);
+        ++placed;
+    }
+    // A dark outline under white text reads on bright desert and dark sea.
+    painter->setPen(QPen(QColor(0, 0, 0, 170), 3, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    painter->setBrush(Qt::NoBrush);
+    painter->drawPath(text);
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(QColor(255, 255, 255, 235));
+    painter->drawPath(text);
+    for (const QPointF &dot : dots) {
+        painter->setBrush(QColor(0, 0, 0, 150));
+        painter->drawEllipse(dot, 2.6, 2.6);
+        painter->setBrush(QColor(255, 255, 255, 235));
+        painter->drawEllipse(dot, 1.6, 1.6);
+    }
+    painter->restore();
 }
 
 void GlobeView::renderSphere(QImage &frame, double cx, double cy, double r) const {

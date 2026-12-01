@@ -55,5 +55,8 @@
   "Hide the station list (L)": "Скрыть список станций (L)",
   "Show the station list (L)": "Показать список станций (L)",
   "Show or hide the station list": "Показать или скрыть список станций",
-  "Stations: Radio Browser (radio-browser.info). Earth: Sentinel-2 cloudless by EOX.": "Станции: Radio Browser (radio-browser.info). Земля: Sentinel-2 cloudless от EOX."
+  "Hide city names (C)": "Скрыть названия городов (C)",
+  "Show city names (C)": "Показать названия городов (C)",
+  "Show or hide city names": "Показать или скрыть названия городов",
+  "Stations: Radio Browser (radio-browser.info). Earth: Sentinel-2 cloudless by EOX. Cities: GeoNames.": "Станции: Radio Browser (radio-browser.info). Земля: Sentinel-2 cloudless от EOX. Города: GeoNames."
 }

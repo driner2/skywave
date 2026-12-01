@@ -51,5 +51,8 @@
   "Hide the station list (L)": "Ocultar la lista de emisoras (L)",
   "Show the station list (L)": "Mostrar la lista de emisoras (L)",
   "Show or hide the station list": "Mostrar u ocultar la lista de emisoras",
-  "Stations: Radio Browser (radio-browser.info). Earth: Sentinel-2 cloudless by EOX.": "Emisoras: Radio Browser (radio-browser.info). Tierra: Sentinel-2 cloudless de EOX."
+  "Hide city names (C)": "Ocultar nombres de ciudades (C)",
+  "Show city names (C)": "Mostrar nombres de ciudades (C)",
+  "Show or hide city names": "Mostrar u ocultar nombres de ciudades",
+  "Stations: Radio Browser (radio-browser.info). Earth: Sentinel-2 cloudless by EOX. Cities: GeoNames.": "Emisoras: Radio Browser (radio-browser.info). Tierra: Sentinel-2 cloudless de EOX. Ciudades: GeoNames."
 }
