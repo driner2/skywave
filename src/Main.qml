@@ -565,7 +565,8 @@ ApplicationWindow {
                 text: "Sentinel-2 cloudless 2025 by EOX (s2maps.eu) · Contains modified Copernicus Sentinel data 2025"
                 font.pixelSize: 10
                 opacity: 0.4
-                elide: Text.ElideLeft
+                // Wraps rather than cut off when the player leaves little room.
+                wrapMode: Text.WordWrap
                 width: Math.min(implicitWidth, stage.width - (nowPlaying.visible ? nowPlaying.width + 40 : 24))
                 horizontalAlignment: Text.AlignRight
             }
