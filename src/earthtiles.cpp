@@ -15,10 +15,10 @@
 
 namespace {
 
-// About 100 MB of decoded tiles in memory, enough for a screenful at the
+// About 80 MB of decoded tiles in memory, enough for a screenful at the
 // finest level plus the coarser ones behind it.
-constexpr int kMaxTilesInMemory = 96;
-// GIBS asks clients to be gentle; a handful at a time is plenty.
+constexpr int kMaxTilesInMemory = 320;
+// A handful at a time is plenty, and gentle on EOX's servers.
 constexpr int kMaxDownloads = 6;
 constexpr qint64 kDiskCacheLimit = 300LL * 1024 * 1024;
 constexpr qint64 kDiskCacheTrimTo = 200LL * 1024 * 1024;
@@ -26,9 +26,9 @@ constexpr qint64 kDiskCacheTrimTo = 200LL * 1024 * 1024;
 } // namespace
 
 int EarthTiles::levelFor(double pixelsPerDegree) {
-    // The bundled image has 4096 pixels for 360 degrees; it's fine until the
+    // The bundled image is level 3 (4096 pixels around); it's fine until the
     // screen asks for noticeably more than that.
-    if (pixelsPerDegree <= 4096.0 / 360.0 * 1.25)
+    if (pixelsPerDegree <= kTileSize / tileDegrees(3) * 1.25)
         return 0;
     for (int level = kMinLevel; level <= kMaxLevel; ++level)
         if (kTileSize / tileDegrees(level) >= pixelsPerDegree)
@@ -37,8 +37,7 @@ int EarthTiles::levelFor(double pixelsPerDegree) {
 }
 
 QString EarthTiles::url(int level, int row, int column) {
-    return QString("https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/BlueMarble_NextGeneration/default/500m/"
-                   "%1/%2/%3.jpeg")
+    return QString("https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025/default/WGS84/%1/%2/%3.jpg")
         .arg(level)
         .arg(row)
         .arg(column);
@@ -48,14 +47,14 @@ EarthTiles::EarthTiles(const QString &cacheDirectory, bool online, QObject *pare
     : QObject(parent),
       m_directory(!cacheDirectory.isEmpty()
                       ? cacheDirectory
-                      : QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + "/skywave/tiles"),
+                      : QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + "/skywave/s2tiles"),
       m_online(online) {
     // Trimming walks the cache once; keep it off the first frame.
     if (m_online)
         QTimer::singleShot(5000, this, &EarthTiles::trimDiskCache);
 }
 
-const QImage *EarthTiles::tile(quint32 key) const {
+const QImage *EarthTiles::tile(quint64 key) const {
     const auto it = m_tiles.constFind(key);
     if (it == m_tiles.constEnd())
         return nullptr;
@@ -63,15 +62,15 @@ const QImage *EarthTiles::tile(quint32 key) const {
     return &it->image;
 }
 
-QString EarthTiles::pathFor(quint32 key) const {
-    return QString("%1/%2/%3/%4.jpg").arg(m_directory).arg(key >> 24).arg((key >> 12) & 0xfff).arg(key & 0xfff);
+QString EarthTiles::pathFor(quint64 key) const {
+    return QString("%1/%2/%3/%4.jpg").arg(m_directory).arg(levelOf(key)).arg(rowOf(key)).arg(columnOf(key));
 }
 
-void EarthTiles::request(const QVector<quint32> &keys) {
+void EarthTiles::request(const QVector<quint64> &keys) {
     // The newest view wins: whatever was queued for an earlier one and
     // hasn't started yet is dropped.
     m_queue.clear();
-    for (quint32 key : keys)
+    for (quint64 key : keys)
         if (!m_tiles.contains(key) && !m_inFlight.contains(key) && !m_failed.contains(key))
             m_queue.append(key);
     pump();
@@ -79,7 +78,7 @@ void EarthTiles::request(const QVector<quint32> &keys) {
 
 void EarthTiles::pump() {
     while (!m_queue.isEmpty()) {
-        const quint32 key = m_queue.first();
+        const quint64 key = m_queue.first();
         QFile file(pathFor(key));
         if (file.exists()) {
             m_queue.removeFirst();
@@ -95,7 +94,7 @@ void EarthTiles::pump() {
         m_inFlight.insert(key);
         ++m_downloads;
 
-        QNetworkRequest request{QUrl(url(key >> 24, (key >> 12) & 0xfff, key & 0xfff))};
+        QNetworkRequest request{QUrl(url(levelOf(key), rowOf(key), columnOf(key)))};
         request.setHeader(QNetworkRequest::UserAgentHeader, StationStore::userAgent());
         request.setTransferTimeout(20000);
         QNetworkReply *reply = m_network.get(request);
@@ -123,7 +122,7 @@ void EarthTiles::pump() {
     }
 }
 
-void EarthTiles::decode(quint32 key, const QByteArray &bytes) {
+void EarthTiles::decode(quint64 key, const QByteArray &bytes) {
     // JPEG decoding takes a few milliseconds a tile; not on the GUI thread.
     auto *watcher = new QFutureWatcher<QImage>(this);
     connect(watcher, &QFutureWatcher<QImage>::finished, this, [this, watcher, key] {
@@ -145,7 +144,7 @@ void EarthTiles::decode(quint32 key, const QByteArray &bytes) {
     }));
 }
 
-void EarthTiles::insert(quint32 key, QImage image) {
+void EarthTiles::insert(quint64 key, QImage image) {
     m_tiles.insert(key, Entry{std::move(image), m_frame});
     // Drop the least recently drawn tiles, never ones drawn this frame.
     while (m_tiles.size() > kMaxTilesInMemory) {

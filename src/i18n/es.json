@@ -35,7 +35,6 @@
   "Search stations, countries, genres": "Buscar emisoras, países, géneros",
   "Show or hide this": "Mostrar u ocultar esto",
   "Show the whole globe": "Ver el globo entero",
-  "Stations: Radio Browser (radio-browser.info). Earth: NASA Blue Marble.": "Emisoras: Radio Browser (radio-browser.info). Tierra: NASA Blue Marble.",
   "Stations you star show up here.": "Aquí aparecen las emisoras que marques con una estrella.",
   "Stopped": "Detenida",
   "Stop (Space)": "Detener (espacio)",
@@ -51,5 +50,6 @@
   "This station can't be played right now.": "Ahora mismo no se puede reproducir esta emisora.",
   "Hide the station list (L)": "Ocultar la lista de emisoras (L)",
   "Show the station list (L)": "Mostrar la lista de emisoras (L)",
-  "Show or hide the station list": "Mostrar u ocultar la lista de emisoras"
+  "Show or hide the station list": "Mostrar u ocultar la lista de emisoras",
+  "Stations: Radio Browser (radio-browser.info). Earth: Sentinel-2 cloudless by EOX.": "Emisoras: Radio Browser (radio-browser.info). Tierra: Sentinel-2 cloudless de EOX."
 }

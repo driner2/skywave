@@ -13,10 +13,10 @@ how many, click it to hear the most popular and list them all. The player
 marks those as "location approximate". Stations with no country at all can
 still be found by searching.
 
-Zoom in and the Earth sharpens: Skywave fetches NASA's Blue Marble Next
-Generation tiles (down to about 500 m a pixel) for what's on screen, keeps
-them in `~/.cache/skywave/tiles` (up to about 300 MB), and falls back to the
-built-in map offline. Press L to put the station list away and give the globe
+Zoom in and the Earth sharpens: Skywave fetches Sentinel-2 cloudless 2025
+imagery by EOX for what's on screen, down to about 10 m a pixel (city blocks,
+fields, roads), keeps it in `~/.cache/skywave/s2tiles` (up to about 300 MB),
+and falls back to the built-in map offline. Press L to put the station list away and give the globe
 the whole window.
 
 It follows the Omarchy theme accent and window rounding live, and speaks the
@@ -63,16 +63,18 @@ all part of Omarchy.
 - `src/globeview.*` renders the globe on the CPU, one band of rows per core:
   an orthographic sphere sampled from NASA's Blue Marble, lit from the upper
   left, with an atmosphere halo and every station as a soft point of light.
-- `src/earthtiles.*` loads NASA GIBS tiles for the visible part of the globe
-  when the built-in 4096-pixel map gets too coarse, from disk or the network.
+- `src/earthtiles.*` loads EOX's Sentinel-2 cloudless tiles (WGS84 grid,
+  levels 4 to 13) for the visible part of the globe when the built-in
+  4096-pixel map (level 3 of the same imagery) gets too coarse.
 - `src/player.*` plays streams with Qt Multimedia and reads the song title
   from the stream's ICY metadata, which Qt doesn't pass on by itself.
 
 ## Credits
 
 Station data: [Radio Browser](https://www.radio-browser.info), a community
-database. Skywave reports plays to it as its API asks. Earth: NASA's Blue Marble
-Next Generation, served by NASA GIBS (public domain); the built-in map is
+database. Skywave reports plays to it as its API asks. Earth: [Sentinel-2 cloudless 2025](https://s2maps.eu) by EOX IT Services
+GmbH (contains modified Copernicus Sentinel data 2025), licensed CC BY-NC-SA
+4.0, so Skywave's imagery is for non-commercial use; the built-in map is
 stitched from the same tiles. Country centres: Google's public
 DSPL countries table. Theme and translation code follow Omacut and Monologue
 (MIT, David Heinemeier Hansson).

@@ -14,6 +14,8 @@ namespace {
 
 // The globe fills this much of the shorter side at zoom 1.
 constexpr double kFill = 0.42;
+// Close enough for Sentinel-2's 10 m pixels on a laptop screen.
+constexpr double kMaxZoom = 2000;
 // The atmosphere's glow reaches this far past the surface, in radii.
 constexpr double kHalo = 0.09;
 
@@ -90,7 +92,7 @@ void GlobeView::setCenterLon(double lon) {
 }
 
 void GlobeView::setZoom(double zoom) {
-    zoom = std::clamp(zoom, 0.6, 40.0);
+    zoom = std::clamp(zoom, 0.6, kMaxZoom);
     if (zoom == m_zoom)
         return;
     m_zoom = zoom;
@@ -192,31 +194,17 @@ void GlobeView::renderSphere(QImage &frame, double cx, double cy, double r) cons
     const int height = frame.height(), width = frame.width();
     const double outer = 1 + kHalo;
 
-    // Zoomed in, the bundled image is too coarse: use NASA's tiles for what's
+    // Zoomed in, the bundled image is too coarse: use the tiles for what's
     // on screen, at the level that matches the screen's pixels, with every
     // coarser level behind it as a fallback while finer ones arrive.
-    struct Grid {
-        int columns = 0, rows = 0;
-        double degrees = 0;
-        QVector<const QImage *> cells;
-    };
-    QVector<Grid> grids;
     const int level = m_tiles ? EarthTiles::levelFor(r * kDeg) : 0;
+    QHash<quint64, const QImage *> visible;
     if (level > 0) {
         m_tiles->beginFrame();
-        for (int l = EarthTiles::kMinLevel; l <= level; ++l) {
-            Grid grid;
-            grid.columns = EarthTiles::columns(l);
-            grid.rows = EarthTiles::rows(l);
-            grid.degrees = EarthTiles::tileDegrees(l);
-            grid.cells.fill(nullptr, grid.columns * grid.rows);
-            grids.append(grid);
-        }
         // Find the tiles on screen by sampling it coarsely.
-        const int coarseLevel = std::max(EarthTiles::kMinLevel, level - 2);
-        QVector<quint32> coarse, fine;
-        QSet<quint32> seen;
-        const int step = 20;
+        const int coarseLevel = std::max(EarthTiles::kMinLevel, level - 3);
+        QVector<quint64> coarse, fine;
+        const int step = 16;
         for (int y = 0; y <= height + step; y += step) {
             for (int x = 0; x <= width + step; x += step) {
                 double dx = (std::min(x, width - 1) + 0.5 - cx) / r, dy = (cy - (std::min(y, height - 1) + 0.5)) / r;
@@ -231,15 +219,14 @@ void GlobeView::renderSphere(QImage &frame, double cx, double cy, double r) cons
                 const Vec3 w = view.toWorld({dx, dy, std::sqrt(std::max(0.0, 1 - dx * dx - dy * dy))});
                 const double u = lonOf(w) + 180, v = 90 - latOf(w);
                 for (int l = EarthTiles::kMinLevel; l <= level; ++l) {
-                    Grid &grid = grids[l - EarthTiles::kMinLevel];
-                    const int column = std::clamp(int(u / grid.degrees), 0, grid.columns - 1);
-                    const int row = std::clamp(int(v / grid.degrees), 0, grid.rows - 1);
-                    const quint32 key = EarthTiles::key(l, row, column);
-                    if (seen.contains(key))
+                    const double degrees = EarthTiles::tileDegrees(l);
+                    const int column = std::clamp(int(u / degrees), 0, EarthTiles::columns(l) - 1);
+                    const int row = std::clamp(int(v / degrees), 0, EarthTiles::rows(l) - 1);
+                    const quint64 key = EarthTiles::key(l, row, column);
+                    if (visible.contains(key))
                         continue;
-                    seen.insert(key);
                     const QImage *image = m_tiles->tile(key);
-                    grid.cells[row * grid.columns + column] = image;
+                    visible.insert(key, image);
                     if (!image && l == coarseLevel)
                         coarse.append(key);
                     else if (!image && l == level)
@@ -250,10 +237,13 @@ void GlobeView::renderSphere(QImage &frame, double cx, double cy, double r) cons
         // Coarse ones first: they arrive fast and cover a lot.
         if (!coarse.isEmpty() || !fine.isEmpty()) {
             QPointer<EarthTiles> tiles = m_tiles;
-            const QVector<quint32> keys = coarse + fine;
+            const QVector<quint64> keys = coarse + fine;
             QMetaObject::invokeMethod(m_tiles, [tiles, keys] { if (tiles) tiles->request(keys); }, Qt::QueuedConnection);
         }
     }
+    // The fast atan2 is good to about 60 m; past level 8 that's visible, so
+    // close in the exact functions are worth their cost.
+    const bool precise = level >= 9;
 
     // Bilinear sample of an image at (u, v) pixels; the bundled image wraps
     // around in longitude, a tile just stops at its edge.
@@ -289,7 +279,12 @@ void GlobeView::renderSphere(QImage &frame, double cx, double cy, double r) cons
     for (int y = 0; y < height; y += bandHeight)
         bands.append(y);
 
+    struct Recent {
+        quint64 key = ~quint64(0);
+        const QImage *image = nullptr;
+    };
     QtConcurrent::blockingMap(bands, [&](int top) {
+        Recent recents[EarthTiles::kMaxLevel + 1];
         const int bottom = std::min(height, top + bandHeight);
         for (int y = top; y < bottom; ++y) {
             QRgb *line = reinterpret_cast<QRgb *>(frame.scanLine(y));
@@ -315,21 +310,34 @@ void GlobeView::renderSphere(QImage &frame, double cx, double cy, double r) cons
                 const double z = std::sqrt(1 - d2);
                 const Vec3 w = view.toWorld({dx, dy, z});
 
-                const float wy = float(std::clamp(w.y, -1.0, 1.0));
-                const double latitude = fastAtan2(wy, std::sqrt(std::max(0.0f, 1.0f - wy * wy)));
-                const double longitude = fastAtan2(float(w.x), float(w.z));
+                double latitude, longitude;
+                if (precise) {
+                    latitude = std::asin(std::clamp(w.y, -1.0, 1.0));
+                    longitude = std::atan2(w.x, w.z);
+                } else {
+                    const float wy = float(std::clamp(w.y, -1.0, 1.0));
+                    latitude = fastAtan2(wy, std::sqrt(std::max(0.0f, 1.0f - wy * wy)));
+                    longitude = fastAtan2(float(w.x), float(w.z));
+                }
                 double red = 0, green = 0, blue = 0;
                 bool sampled = false;
-                if (!grids.isEmpty()) {
+                if (level > 0) {
                     const double u = longitude / kDeg + 180, v = 90 - latitude / kDeg;
-                    for (int g = grids.size() - 1; g >= 0 && !sampled; --g) {
-                        const Grid &grid = grids[g];
-                        const int column = std::clamp(int(u / grid.degrees), 0, grid.columns - 1);
-                        const int row = std::clamp(int(v / grid.degrees), 0, grid.rows - 1);
-                        if (const QImage *image = grid.cells[row * grid.columns + column]) {
-                            const double scale = EarthTiles::kTileSize / grid.degrees;
-                            sample(*image, (u - column * grid.degrees) * scale - 0.5, (v - row * grid.degrees) * scale - 0.5,
-                                   false, red, green, blue);
+                    for (int l = level; l >= EarthTiles::kMinLevel && !sampled; --l) {
+                        const double degrees = EarthTiles::tileDegrees(l);
+                        const int column = std::clamp(int(u / degrees), 0, EarthTiles::columns(l) - 1);
+                        const int row = std::clamp(int(v / degrees), 0, EarthTiles::rows(l) - 1);
+                        const quint64 key = EarthTiles::key(l, row, column);
+                        // Neighbouring pixels nearly always share a tile.
+                        Recent &recent = recents[l];
+                        if (recent.key != key) {
+                            recent.key = key;
+                            recent.image = visible.value(key, nullptr);
+                        }
+                        if (recent.image) {
+                            const double scale = EarthTiles::kTileSize / degrees;
+                            sample(*recent.image, (u - column * degrees) * scale - 0.5,
+                                   (v - row * degrees) * scale - 0.5, false, red, green, blue);
                             sampled = true;
                         }
                     }

@@ -205,22 +205,28 @@ private slots:
         QVERIFY(std::abs(distanceKm(48.8566, 2.3522, 51.5074, -0.1278) - 344) < 5); // Paris–London
     }
 
-    void tilesFollowGibsGrid() {
-        // GIBS's 500m matrix: 10 x 5 tiles at level 3, 160 x 80 at level 7.
-        QCOMPARE(EarthTiles::columns(3), 10);
-        QCOMPARE(EarthTiles::rows(3), 5);
-        QCOMPARE(EarthTiles::columns(7), 160);
-        QCOMPARE(EarthTiles::rows(7), 80);
-        QCOMPARE(EarthTiles::tileDegrees(7), 2.25);
-        QCOMPARE(EarthTiles::url(5, 7, 20),
-                 QString("https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/BlueMarble_NextGeneration/default/500m/5/7/20.jpeg"));
+    void tilesFollowEoxGrid() {
+        // EOX's WGS84 matrix: 16 x 8 tiles at level 3 (the bundled map),
+        // 16384 x 8192 at level 13.
+        QCOMPARE(EarthTiles::columns(3), 16);
+        QCOMPARE(EarthTiles::rows(3), 8);
+        QCOMPARE(EarthTiles::columns(13), 16384);
+        QCOMPARE(EarthTiles::rows(13), 8192);
+        QCOMPARE(EarthTiles::tileDegrees(1), 90.0);
+        // Keys keep level, row and column apart even at the finest level.
+        const quint64 key = EarthTiles::key(13, 8191, 16383);
+        QCOMPARE(EarthTiles::levelOf(key), 13);
+        QCOMPARE(EarthTiles::rowOf(key), 8191);
+        QCOMPARE(EarthTiles::columnOf(key), 16383);
+        QCOMPARE(EarthTiles::url(13, 2236, 8840),
+                 QString("https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025/default/WGS84/13/2236/8840.jpg"));
     }
 
     void tileLevelMatchesTheScreen() {
         // The whole globe in view: the bundled image is enough.
         QCOMPARE(EarthTiles::levelFor(5), 0);
         // Finer screens get finer tiles, never coarser than the screen.
-        for (double ppd : {20.0, 60.0, 120.0, 200.0}) {
+        for (double ppd : {20.0, 60.0, 200.0, 1500.0, 9000.0}) {
             const int level = EarthTiles::levelFor(ppd);
             QVERIFY(level >= EarthTiles::kMinLevel && level <= EarthTiles::kMaxLevel);
             QVERIFY(EarthTiles::kTileSize / EarthTiles::tileDegrees(level) >= ppd);
@@ -234,18 +240,18 @@ private slots:
     void tilesLoadFromDisk() {
         QTemporaryDir dir;
         EarthTiles tiles(dir.path(), false);
-        const quint32 key = EarthTiles::key(4, 3, 9);
-        QDir(dir.path()).mkpath("4/3");
-        QImage image(512, 512, QImage::Format_RGB32);
+        const quint64 key = EarthTiles::key(9, 300, 900);
+        QDir(dir.path()).mkpath("9/300");
+        QImage image(256, 256, QImage::Format_RGB32);
         image.fill(Qt::red);
-        QVERIFY(image.save(dir.filePath("4/3/9.jpg"), "JPEG"));
+        QVERIFY(image.save(dir.filePath("9/300/900.jpg"), "JPEG"));
         QVERIFY(!tiles.tile(key));
         QSignalSpy ready(&tiles, &EarthTiles::tileReady);
-        tiles.request({key, EarthTiles::key(4, 3, 10)}); // the second isn't there, and offline
+        tiles.request({key, EarthTiles::key(9, 300, 901)}); // the second isn't there, and offline
         QTRY_COMPARE(ready.count(), 1);
         QVERIFY(tiles.tile(key));
-        QCOMPARE(tiles.tile(key)->size(), QSize(512, 512));
-        QVERIFY(!tiles.tile(EarthTiles::key(4, 3, 10)));
+        QCOMPARE(tiles.tile(key)->size(), QSize(256, 256));
+        QVERIFY(!tiles.tile(EarthTiles::key(9, 300, 901)));
     }
 
     void icyTitleParses() {

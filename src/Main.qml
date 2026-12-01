@@ -555,11 +555,27 @@ ApplicationWindow {
                 }
             }
 
+            // The imagery's license asks for this to be on screen.
+            Label {
+                id: attribution
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.rightMargin: 12
+                anchors.bottomMargin: 6
+                text: "Sentinel-2 cloudless 2025 by EOX (s2maps.eu) · Contains modified Copernicus Sentinel data 2025"
+                font.pixelSize: 10
+                opacity: 0.4
+                elide: Text.ElideLeft
+                width: Math.min(implicitWidth, stage.width - (nowPlaying.visible ? nowPlaying.width + 40 : 24))
+                horizontalAlignment: Text.AlignRight
+            }
+
             // Zoom and spin, bottom right of the globe.
             Column {
                 anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                anchors.margins: 18
+                anchors.bottom: attribution.top
+                anchors.rightMargin: 18
+                anchors.bottomMargin: 10
                 spacing: 6
                 GlyphButton {
                     implicitWidth: 44
@@ -760,7 +776,7 @@ ApplicationWindow {
                         opacity: 0.55
                     }
                     Label {
-                        text: qsTr("Stations: Radio Browser (radio-browser.info). Earth: NASA Blue Marble.")
+                        text: qsTr("Stations: Radio Browser (radio-browser.info). Earth: Sentinel-2 cloudless by EOX.")
                         font.pixelSize: 11
                         opacity: 0.4
                     }

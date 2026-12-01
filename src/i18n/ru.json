@@ -39,7 +39,6 @@
   "Search stations, countries, genres": "Поиск станций, стран, жанров",
   "Show or hide this": "Показать или скрыть это окно",
   "Show the whole globe": "Показать весь глобус",
-  "Stations: Radio Browser (radio-browser.info). Earth: NASA Blue Marble.": "Станции: Radio Browser (radio-browser.info). Земля: NASA Blue Marble.",
   "Stations you star show up here.": "Здесь появятся станции, отмеченные звёздочкой.",
   "Stopped": "Остановлено",
   "Stop (Space)": "Стоп (пробел)",
@@ -55,5 +54,6 @@
   "This station can't be played right now.": "Эту станцию сейчас не получается воспроизвести.",
   "Hide the station list (L)": "Скрыть список станций (L)",
   "Show the station list (L)": "Показать список станций (L)",
-  "Show or hide the station list": "Показать или скрыть список станций"
+  "Show or hide the station list": "Показать или скрыть список станций",
+  "Stations: Radio Browser (radio-browser.info). Earth: Sentinel-2 cloudless by EOX.": "Станции: Radio Browser (radio-browser.info). Земля: Sentinel-2 cloudless от EOX."
 }
