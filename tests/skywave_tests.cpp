@@ -1,0 +1,242 @@
+#include <QDir>
+#include <QFile>
+#include <QTemporaryDir>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QtTest>
+
+#include "globemath.h"
+#include "player.h"
+#include "stationstore.h"
+#include "theme.h"
+#include "translator.h"
+
+namespace {
+
+// A trimmed Radio Browser page: two stations with coordinates in Germany,
+// a third one there, two in Andorra without any (and no other Andorran
+// station has coordinates), one with no country, and one without a URL.
+QByteArray page() {
+    QFile file(SRCDIR "/page.json");
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+QHash<QString, QPointF> centroids() { return {{"AD", QPointF(42.546245, 1.601554)}, {"DE", QPointF(51.1657, 10.4515)}}; }
+
+StationList placedPage() {
+    StationList stations = StationStore::parse(page());
+    StationStore::place(stations, centroids());
+    return stations;
+}
+
+int find(const StationList &stations, const QString &uuid) {
+    for (int i = 0; i < stations.size(); ++i)
+        if (stations[i].uuid == uuid)
+            return i;
+    return -1;
+}
+
+void write(const QString &path, const QByteArray &contents) {
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write(contents);
+}
+
+} // namespace
+
+class SkywaveTests : public QObject {
+    Q_OBJECT
+
+private slots:
+    void parseKeepsPlayableStations() {
+        const StationList stations = StationStore::parse(page());
+        QCOMPARE(stations.size(), 6); // "Broken" has no URL at all.
+        const Station &alpha = stations[find(stations, "a")];
+        QCOMPARE(alpha.name, QString("Alpha FM"));
+        QCOMPARE(alpha.countryCode, QString("DE"));
+        QVERIFY(alpha.exact);
+        QCOMPARE(alpha.lat, 52.52);
+        // url_resolved empty: falls back to url.
+        QCOMPARE(stations[find(stations, "b")].url, QString("https://b.example/live"));
+        // (0, 0) is a missing location, not a station in the Gulf of Guinea.
+        QVERIFY(!stations[find(stations, "e")].exact);
+    }
+
+    void placeUsesCentroidsAndSpreadsStations() {
+        const StationList stations = placedPage();
+        const Station &delta = stations[find(stations, "d")], &epsilon = stations[find(stations, "e")];
+        QVERIFY(delta.placed() && epsilon.placed());
+        QVERIFY(!delta.exact && !epsilon.exact);
+        // Both near Andorra's centre, but not on the same spot.
+        QVERIFY(globemath::distanceKm(delta.lat, delta.lon, 42.546245, 1.601554) < 30);
+        QVERIFY(globemath::distanceKm(epsilon.lat, epsilon.lon, 42.546245, 1.601554) < 30);
+        QVERIFY(delta.lat != epsilon.lat || delta.lon != epsilon.lon);
+        // The more popular one sits closer to the middle.
+        QVERIFY(globemath::distanceKm(epsilon.lat, epsilon.lon, 42.546245, 1.601554) <
+                globemath::distanceKm(delta.lat, delta.lon, 42.546245, 1.601554));
+        // No country, no place on the globe.
+        QVERIFY(!stations[find(stations, "f")].placed());
+        // Exact coordinates are left alone.
+        QCOMPARE(stations[find(stations, "c")].lat, 50.11);
+    }
+
+    void placePrefersTheCountrysOwnStations() {
+        StationList stations = StationStore::parse(page());
+        Station extra;
+        extra.uuid = "x";
+        extra.name = "Extra";
+        extra.url = "https://x.example";
+        extra.countryCode = "DE";
+        stations.append(extra);
+        StationStore::place(stations, centroids());
+        // The median of Berlin, Munich and Frankfurt, not the centroid table.
+        const Station &placed = stations.last();
+        QVERIFY(globemath::distanceKm(placed.lat, placed.lon, 50.11, 11.58) < 20);
+    }
+
+    void searchRanksNameMatchesFirst() {
+        const StationList stations = placedPage();
+        QVector<int> hits = StationStore::searchIndices(stations, "jazz", 10);
+        QCOMPARE(hits.size(), 2);
+        // "Beta Jazz" has it in the name; Alpha only in its tags.
+        QCOMPARE(stations[hits[0]].uuid, QString("b"));
+        QCOMPARE(stations[hits[1]].uuid, QString("a"));
+        // Every word has to match somewhere.
+        hits = StationStore::searchIndices(stations, "jazz andorra", 10);
+        QVERIFY(hits.isEmpty());
+        hits = StationStore::searchIndices(stations, "andorra", 10);
+        QCOMPARE(hits.size(), 2);
+        QVERIFY(StationStore::searchIndices(stations, "   ", 10).isEmpty());
+    }
+
+    void nearestFindsNeighbours() {
+        const StationList stations = placedPage();
+        // From Berlin: Berlin itself, then Frankfurt and Munich before Andorra.
+        const QVector<int> near = StationStore::nearestIndices(stations, 52.5, 13.4, 3);
+        QCOMPARE(stations[near[0]].uuid, QString("a"));
+        QVERIFY(stations[near[1]].countryCode == "DE" && stations[near[2]].countryCode == "DE");
+        // The unplaced station is never returned.
+        for (int i : StationStore::nearestIndices(stations, 0, 0, 100))
+            QVERIFY(stations[i].placed());
+    }
+
+    void cacheRoundTrips() {
+        const StationList stations = placedPage();
+        const StationList back = StationStore::deserialize(StationStore::serialize(stations));
+        QCOMPARE(back.size(), stations.size());
+        for (int i = 0; i < stations.size(); ++i) {
+            QCOMPARE(back[i].uuid, stations[i].uuid);
+            QCOMPARE(back[i].name, stations[i].name);
+            QCOMPARE(back[i].exact, stations[i].exact);
+            QCOMPARE(back[i].placed(), stations[i].placed());
+        }
+        QVERIFY(StationStore::deserialize("not a cache").isEmpty());
+    }
+
+    void favoritesPersist() {
+        QTemporaryDir dir;
+        {
+            StationStore store(dir.filePath("cache"), dir.filePath("data"), ":/none");
+            store.setStations(placedPage());
+            const int beta = store.indexOf("b");
+            QVERIFY(!store.isFavorite(beta));
+            store.toggleFavorite(beta);
+            QVERIFY(store.isFavorite(beta));
+            QCOMPARE(store.favorites().size(), 1);
+        }
+        StationStore again(dir.filePath("cache"), dir.filePath("data"), ":/none");
+        again.setStations(placedPage());
+        QVERIFY(again.isFavorite(again.indexOf("b")));
+        again.toggleFavorite(again.indexOf("b"));
+        QVERIFY(again.favorites().isEmpty());
+    }
+
+    void stationMapDescribesAStation() {
+        QTemporaryDir dir;
+        StationStore store(dir.filePath("cache"), dir.filePath("data"), ":/none");
+        store.setStations(placedPage());
+        const QVariantMap alpha = store.station(store.indexOf("a"));
+        QCOMPARE(alpha["name"].toString(), QString("Alpha FM"));
+        QCOMPARE(alpha["tags"].toString(), QString("pop, rock, news")); // first three
+        QVERIFY(alpha["exact"].toBool());
+        QCOMPARE(store.mappedCount(), 5);
+        QVERIFY(store.station(-1).isEmpty());
+        QVERIFY(store.nearby(store.indexOf("f")).isEmpty()); // nowhere to be near
+    }
+
+    void viewProjectionRoundTrips() {
+        using namespace globemath;
+        const View view(37.5, -122.25);
+        // The centre of the view is the point facing the viewer.
+        const Vec3 center = view.toView(fromLatLon(37.5, -122.25));
+        QVERIFY(std::abs(center.x) < 1e-9 && std::abs(center.y) < 1e-9 && std::abs(center.z - 1) < 1e-9);
+        // East of the centre is to the right, north is up.
+        QVERIFY(view.toView(fromLatLon(37.5, -120)).x > 0);
+        QVERIFY(view.toView(fromLatLon(40, -122.25)).y > 0);
+        // toWorld undoes toView.
+        const Vec3 tokyo = fromLatLon(35.68, 139.69);
+        const Vec3 back = view.toWorld(view.toView(tokyo));
+        QVERIFY(std::abs(latOf(back) - 35.68) < 1e-9 && std::abs(lonOf(back) - 139.69) < 1e-9);
+        QVERIFY(std::abs(distanceKm(48.8566, 2.3522, 51.5074, -0.1278) - 344) < 5); // Paris–London
+    }
+
+    void icyTitleParses() {
+        QCOMPARE(Player::parseIcyTitle(QByteArray("StreamTitle='Artist - Song';StreamUrl='';") + QByteArray(5, '\0')),
+                 QString("Artist - Song"));
+        QCOMPARE(Player::parseIcyTitle("StreamTitle='CV%20Makkelijk%20Zat - Los%20';"), QString("CV Makkelijk Zat - Los"));
+        QVERIFY(Player::parseIcyTitle("nothing here").isEmpty());
+    }
+
+    void themeFallsBack() {
+        QTemporaryDir dir;
+        Theme theme(dir.path());
+        QCOMPARE(theme.accent(), QString("#FFD60A"));
+        QCOMPARE(theme.accentForeground(), QString("black"));
+    }
+
+    void themeReadsAccent() {
+        QTemporaryDir dir;
+        QDir(dir.path()).mkpath("theme");
+        write(dir.path() + "/theme/colors.toml", "accent = \"#112233\"\n");
+        Theme theme(dir.path());
+        QCOMPARE(theme.accent(), QString("#112233"));
+        QCOMPARE(theme.accentForeground(), QString("white"));
+    }
+
+    void translatorFallsBackToEnglish() {
+        QTemporaryDir dir;
+        Translator translator(dir.path() + "/language", dir.path());
+        QCOMPARE(translator.language(), QString("en"));
+        QVERIFY(translator.translate("Main", "Live").isNull());
+    }
+
+    void shippedCatalogsCoverEveryString() {
+        // Every Russian and Spanish catalog has the same keys, and plural
+        // entries carry the forms their language needs.
+        auto load = [](const QString &code) {
+            QFile file(QString(SRCDIR "/../src/i18n/%1.json").arg(code));
+            if (!file.open(QIODevice::ReadOnly))
+                return QJsonObject();
+            return QJsonDocument::fromJson(file.readAll()).object();
+        };
+        const QJsonObject ru = load("ru"), es = load("es");
+        QVERIFY(!ru.isEmpty() && !es.isEmpty());
+        const QStringList ruKeys = ru.keys(), esKeys = es.keys();
+        QCOMPARE(QSet<QString>(ruKeys.begin(), ruKeys.end()), QSet<QString>(esKeys.begin(), esKeys.end()));
+        for (const char *form : {"one", "few", "many"})
+            QVERIFY(ru.value("%Ln stations").toObject().contains(form));
+    }
+
+    void translatorPicksRussianPlurals() {
+        QTemporaryDir dir;
+        write(dir.path() + "/language", "ru\n");
+        QFile::copy(SRCDIR "/../src/i18n/ru.json", dir.path() + "/ru.json");
+        Translator translator(dir.path() + "/language", dir.path());
+        QCOMPARE(translator.translate("Main", "%Ln stations", nullptr, 21), QString("%Ln станция"));
+        QCOMPARE(translator.translate("Main", "%Ln stations", nullptr, 22), QString("%Ln станции"));
+        QCOMPARE(translator.translate("Main", "%Ln stations", nullptr, 25), QString("%Ln станций"));
+    }
+};
+
+QTEST_MAIN(SkywaveTests)
+#include "skywave_tests.moc"

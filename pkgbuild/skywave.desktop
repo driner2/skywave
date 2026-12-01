@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Skywave
+Name[ru]=Skywave
+Name[es]=Skywave
+Comment=Every radio station in the world on a 3D globe
+Comment[ru]=Все радиостанции мира на 3D-глобусе
+Comment[es]=Todas las emisoras de radio del mundo en un globo 3D
+Exec=skywave
+Icon=skywave
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=radio;internet radio;stream;globe;world;music;
+StartupWMClass=skywave

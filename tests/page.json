@@ -1,0 +1,15 @@
+[
+  {"stationuuid":"a","name":" Alpha  FM ","url_resolved":"https://a.example/stream","countrycode":"de","country":"Germany",
+   "tags":"pop,rock,news,jazz","codec":"MP3","bitrate":128,"votes":50,"clickcount":10,"geo_lat":52.52,"geo_long":13.40},
+  {"stationuuid":"b","name":"Beta Jazz","url_resolved":"","url":"https://b.example/live","countrycode":"DE","country":"Germany",
+   "tags":"jazz","codec":"AAC","bitrate":64,"votes":5,"clickcount":1,"geo_lat":48.14,"geo_long":11.58},
+  {"stationuuid":"c","name":"Gamma Classic","url_resolved":"https://c.example","countrycode":"DE","country":"Germany",
+   "tags":"classical","votes":900,"clickcount":100,"geo_lat":50.11,"geo_long":8.68},
+  {"stationuuid":"d","name":"Delta Andorra","url_resolved":"https://d.example","countrycode":"AD","country":"Andorra",
+   "tags":"","votes":3,"clickcount":0,"geo_lat":null,"geo_long":null},
+  {"stationuuid":"e","name":"Epsilon","url_resolved":"https://e.example","countrycode":"AD","country":"Andorra",
+   "votes":30,"clickcount":0,"geo_lat":0,"geo_long":0},
+  {"stationuuid":"f","name":"Nowhere Radio","url_resolved":"https://f.example","countrycode":"","country":"",
+   "votes":1,"clickcount":0},
+  {"stationuuid":"g","name":"Broken","url_resolved":"","url":"","countrycode":"DE"}
+]
