@@ -39,6 +39,8 @@ inline double smoothstep(double a, double b, double x) {
 } // namespace
 
 GlobeView::GlobeView(QQuickItem *parent) : QQuickPaintedItem(parent) {
+    m_tiles = new EarthTiles({}, !qEnvironmentVariableIsSet("SKYWAVE_OFFLINE"), this);
+    connect(m_tiles, &EarthTiles::tileReady, this, [this] { update(); });
     setAntialiasing(true);
     setOpaquePainting(false);
     connect(this, &QQuickItem::widthChanged, this, &GlobeView::touch);
@@ -46,7 +48,7 @@ GlobeView::GlobeView(QQuickItem *parent) : QQuickPaintedItem(parent) {
 }
 
 QImage &GlobeView::texture() {
-    // NASA Blue Marble, public domain; see README.
+    // NASA Blue Marble Next Generation (via GIBS), public domain; see README.
     static QImage image = QImage(":/assets/earth.jpg").convertToFormat(QImage::Format_RGB32);
     return image;
 }
@@ -188,6 +190,99 @@ void GlobeView::renderSphere(QImage &frame, double cx, double cy, double r) cons
 
     const int height = frame.height(), width = frame.width();
     const double outer = 1 + kHalo;
+
+    // Zoomed in, the bundled image is too coarse: use NASA's tiles for what's
+    // on screen, at the level that matches the screen's pixels, with every
+    // coarser level behind it as a fallback while finer ones arrive.
+    struct Grid {
+        int columns = 0, rows = 0;
+        double degrees = 0;
+        QVector<const QImage *> cells;
+    };
+    QVector<Grid> grids;
+    const int level = m_tiles ? EarthTiles::levelFor(r * kDeg) : 0;
+    if (level > 0) {
+        m_tiles->beginFrame();
+        for (int l = EarthTiles::kMinLevel; l <= level; ++l) {
+            Grid grid;
+            grid.columns = EarthTiles::columns(l);
+            grid.rows = EarthTiles::rows(l);
+            grid.degrees = EarthTiles::tileDegrees(l);
+            grid.cells.fill(nullptr, grid.columns * grid.rows);
+            grids.append(grid);
+        }
+        // Find the tiles on screen by sampling it coarsely.
+        const int coarseLevel = std::max(EarthTiles::kMinLevel, level - 2);
+        QVector<quint32> coarse, fine;
+        QSet<quint32> seen;
+        const int step = 20;
+        for (int y = 0; y <= height + step; y += step) {
+            for (int x = 0; x <= width + step; x += step) {
+                double dx = (std::min(x, width - 1) + 0.5 - cx) / r, dy = (cy - (std::min(y, height - 1) + 0.5)) / r;
+                const double d2 = dx * dx + dy * dy;
+                if (d2 > 1.2)
+                    continue;
+                if (d2 > 0.998) {
+                    const double k = std::sqrt(0.998 / d2);
+                    dx *= k;
+                    dy *= k;
+                }
+                const Vec3 w = view.toWorld({dx, dy, std::sqrt(std::max(0.0, 1 - dx * dx - dy * dy))});
+                const double u = lonOf(w) + 180, v = 90 - latOf(w);
+                for (int l = EarthTiles::kMinLevel; l <= level; ++l) {
+                    Grid &grid = grids[l - EarthTiles::kMinLevel];
+                    const int column = std::clamp(int(u / grid.degrees), 0, grid.columns - 1);
+                    const int row = std::clamp(int(v / grid.degrees), 0, grid.rows - 1);
+                    const quint32 key = EarthTiles::key(l, row, column);
+                    if (seen.contains(key))
+                        continue;
+                    seen.insert(key);
+                    const QImage *image = m_tiles->tile(key);
+                    grid.cells[row * grid.columns + column] = image;
+                    if (!image && l == coarseLevel)
+                        coarse.append(key);
+                    else if (!image && l == level)
+                        fine.append(key);
+                }
+            }
+        }
+        // Coarse ones first: they arrive fast and cover a lot.
+        if (!coarse.isEmpty() || !fine.isEmpty()) {
+            QPointer<EarthTiles> tiles = m_tiles;
+            const QVector<quint32> keys = coarse + fine;
+            QMetaObject::invokeMethod(m_tiles, [tiles, keys] { if (tiles) tiles->request(keys); }, Qt::QueuedConnection);
+        }
+    }
+
+    // Bilinear sample of an image at (u, v) pixels; the bundled image wraps
+    // around in longitude, a tile just stops at its edge.
+    auto sample = [](const QImage &image, double u, double v, bool wrap, double &red, double &green, double &blue) {
+        const int iw = image.width(), ih = image.height();
+        int x0 = int(std::floor(u)), y0 = int(std::floor(v));
+        const double fx = u - x0, fy = v - y0;
+        int x1;
+        if (wrap) {
+            x0 = ((x0 % iw) + iw) % iw;
+            x1 = (x0 + 1) % iw;
+        } else {
+            x0 = std::clamp(x0, 0, iw - 1);
+            x1 = std::min(x0 + 1, iw - 1);
+        }
+        y0 = std::clamp(y0, 0, ih - 1);
+        const int y1 = std::min(y0 + 1, ih - 1);
+        const QRgb *row0 = reinterpret_cast<const QRgb *>(image.constScanLine(y0));
+        const QRgb *row1 = reinterpret_cast<const QRgb *>(image.constScanLine(y1));
+        const QRgb p00 = row0[x0], p10 = row0[x1], p01 = row1[x0], p11 = row1[x1];
+        auto mix = [&](int (*channel)(QRgb)) {
+            const double top = channel(p00) * (1 - fx) + channel(p10) * fx;
+            const double bottom = channel(p01) * (1 - fx) + channel(p11) * fx;
+            return top * (1 - fy) + bottom * fy;
+        };
+        red = mix(qRed);
+        green = mix(qGreen);
+        blue = mix(qBlue);
+    };
+
     QVector<int> bands;
     const int bandHeight = 16;
     for (int y = 0; y < height; y += bandHeight)
@@ -219,26 +314,28 @@ void GlobeView::renderSphere(QImage &frame, double cx, double cy, double r) cons
                 const double z = std::sqrt(1 - d2);
                 const Vec3 w = view.toWorld({dx, dy, z});
 
-                // Bilinear sample of the equirectangular texture.
                 const float wy = float(std::clamp(w.y, -1.0, 1.0));
-                const float latitude = fastAtan2(wy, std::sqrt(std::max(0.0f, 1.0f - wy * wy)));
-                double u = (fastAtan2(float(w.x), float(w.z)) / kPi + 1) * 0.5 * tw - 0.5;
-                double v = (0.5 - latitude / kPi) * th - 0.5;
-                int x0 = int(std::floor(u)), y0 = int(std::floor(v));
-                const double fx = u - x0, fy = v - y0;
-                x0 = ((x0 % tw) + tw) % tw;
-                const int x1 = (x0 + 1) % tw;
-                y0 = std::clamp(y0, 0, th - 1);
-                const int y1 = std::min(y0 + 1, th - 1);
-                const QRgb *row0 = reinterpret_cast<const QRgb *>(tex.constScanLine(y0));
-                const QRgb *row1 = reinterpret_cast<const QRgb *>(tex.constScanLine(y1));
-                const QRgb p00 = row0[x0], p10 = row0[x1], p01 = row1[x0], p11 = row1[x1];
-                auto mixc = [&](int (*channel)(QRgb)) {
-                    const double top = channel(p00) * (1 - fx) + channel(p10) * fx;
-                    const double bottom = channel(p01) * (1 - fx) + channel(p11) * fx;
-                    return top * (1 - fy) + bottom * fy;
-                };
-                double red = mixc(qRed), green = mixc(qGreen), blue = mixc(qBlue);
+                const double latitude = fastAtan2(wy, std::sqrt(std::max(0.0f, 1.0f - wy * wy)));
+                const double longitude = fastAtan2(float(w.x), float(w.z));
+                double red = 0, green = 0, blue = 0;
+                bool sampled = false;
+                if (!grids.isEmpty()) {
+                    const double u = longitude / kDeg + 180, v = 90 - latitude / kDeg;
+                    for (int g = grids.size() - 1; g >= 0 && !sampled; --g) {
+                        const Grid &grid = grids[g];
+                        const int column = std::clamp(int(u / grid.degrees), 0, grid.columns - 1);
+                        const int row = std::clamp(int(v / grid.degrees), 0, grid.rows - 1);
+                        if (const QImage *image = grid.cells[row * grid.columns + column]) {
+                            const double scale = EarthTiles::kTileSize / grid.degrees;
+                            sample(*image, (u - column * grid.degrees) * scale - 0.5, (v - row * grid.degrees) * scale - 0.5,
+                                   false, red, green, blue);
+                            sampled = true;
+                        }
+                    }
+                }
+                if (!sampled)
+                    sample(tex, (longitude / kPi + 1) * 0.5 * tw - 0.5, (0.5 - latitude / kPi) * th - 0.5, true, red,
+                           green, blue);
 
                 // Daylight with a soft terminator, never fully black so the
                 // night side still reads, then haze toward the limb.
@@ -277,6 +374,9 @@ void GlobeView::renderStations(QImage &frame, double cx, double cy, double r, do
     // Faint when the whole world is in view, where thousands overlap, and
     // fully lit once they're far enough apart to pick one.
     const double zoomed = std::clamp(0.28 + 0.2 * (m_zoom - 1), 0.28, 0.95);
+    // Stations placed only by their country sit on an even spiral; close up
+    // that reads as a grid laid over the land, so they fade as you zoom in.
+    const double approximate = 0.45 * std::clamp(1.3 - 0.06 * m_zoom, 0.22, 1.0);
 
     // Favorites, looked up once per frame rather than once per station.
     QVector<bool> favorites(vectors.size(), false);
@@ -319,7 +419,7 @@ void GlobeView::renderStations(QImage &frame, double cx, double cy, double r, do
             continue;
         // Dimmer toward the limb, and a little dimmer where the spot is only
         // the country's, not the station's own.
-        const double strength = (stations[i].exact ? 1.0 : 0.45) * zoomed * smoothstep(0.03, 0.3, v.z);
+        const double strength = (stations[i].exact ? 1.0 : approximate) * zoomed * smoothstep(0.03, 0.3, v.z);
         const bool favorite = favorites[i];
         plot(sx, sy, favorite ? 0.95 : strength, favorite ? white : accent);
     }

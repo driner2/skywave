@@ -11,8 +11,18 @@
   "? for shortcuts": "? — горячие клавиши",
   "Keyboard shortcuts": "Горячие клавиши",
   "Live": "В эфире",
-  "%Ln results": { "one": "%Ln результат", "few": "%Ln результата", "many": "%Ln результатов", "other": "%Ln результата" },
-  "%Ln stations": { "one": "%Ln станция", "few": "%Ln станции", "many": "%Ln станций", "other": "%Ln станции" },
+  "%Ln results": {
+    "one": "%Ln результат",
+    "few": "%Ln результата",
+    "many": "%Ln результатов",
+    "other": "%Ln результата"
+  },
+  "%Ln stations": {
+    "one": "%Ln станция",
+    "few": "%Ln станции",
+    "many": "%Ln станций",
+    "other": "%Ln станции"
+  },
   "location approximate": "место примерное",
   "Mute": "Выключить звук",
   "Mute (M)": "Выключить звук (M)",
@@ -42,5 +52,8 @@
   "Couldn't download the station list: %1": "Не удалось загрузить список станций: %1",
   "Radio Browser sent no stations.": "Radio Browser не прислал ни одной станции.",
   "The station didn't answer.": "Станция не отвечает.",
-  "This station can't be played right now.": "Эту станцию сейчас не получается воспроизвести."
+  "This station can't be played right now.": "Эту станцию сейчас не получается воспроизвести.",
+  "Hide the station list (L)": "Скрыть список станций (L)",
+  "Show the station list (L)": "Показать список станций (L)",
+  "Show or hide the station list": "Показать или скрыть список станций"
 }

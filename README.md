@@ -12,6 +12,12 @@ around their country's centre (where that country's other stations are), so
 they're all on the map; the player marks those as "location approximate".
 Stations with no country at all can still be found by searching.
 
+Zoom in and the Earth sharpens: Skywave fetches NASA's Blue Marble Next
+Generation tiles (down to about 500 m a pixel) for what's on screen, keeps
+them in `~/.cache/skywave/tiles` (up to about 300 MB), and falls back to the
+built-in map offline. Press L to put the station list away and give the globe
+the whole window.
+
 It follows the Omarchy theme accent and window rounding live, and speaks the
 language picked under Setup > Language (English, Russian and Spanish so far).
 
@@ -24,6 +30,7 @@ language picked under Setup > Language (English, Russian and Spanish so far).
 | N / P | Next or previous station in the list |
 | F | Add or remove favorite |
 | / or Ctrl+F | Search stations, countries, genres |
+| L | Show or hide the station list |
 | ← → ↑ ↓ | Turn the globe |
 | + / − | Zoom in or out |
 | 0 | Show the whole globe |
@@ -55,13 +62,16 @@ all part of Omarchy.
 - `src/globeview.*` renders the globe on the CPU, one band of rows per core:
   an orthographic sphere sampled from NASA's Blue Marble, lit from the upper
   left, with an atmosphere halo and every station as a soft point of light.
+- `src/earthtiles.*` loads NASA GIBS tiles for the visible part of the globe
+  when the built-in 4096-pixel map gets too coarse, from disk or the network.
 - `src/player.*` plays streams with Qt Multimedia and reads the song title
   from the stream's ICY metadata, which Qt doesn't pass on by itself.
 
 ## Credits
 
 Station data: [Radio Browser](https://www.radio-browser.info), a community
-database. Skywave reports plays to it as its API asks. Earth: NASA Earth
-Observatory's Blue Marble (public domain). Country centres: Google's public
+database. Skywave reports plays to it as its API asks. Earth: NASA's Blue Marble
+Next Generation, served by NASA GIBS (public domain); the built-in map is
+stitched from the same tiles. Country centres: Google's public
 DSPL countries table. Theme and translation code follow Omacut and Monologue
 (MIT, David Heinemeier Hansson).

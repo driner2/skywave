@@ -11,8 +11,14 @@
   "? for shortcuts": "? para los atajos",
   "Keyboard shortcuts": "Atajos de teclado",
   "Live": "En directo",
-  "%Ln results": { "one": "%Ln resultado", "other": "%Ln resultados" },
-  "%Ln stations": { "one": "%Ln emisora", "other": "%Ln emisoras" },
+  "%Ln results": {
+    "one": "%Ln resultado",
+    "other": "%Ln resultados"
+  },
+  "%Ln stations": {
+    "one": "%Ln emisora",
+    "other": "%Ln emisoras"
+  },
   "location approximate": "ubicación aproximada",
   "Mute": "Silenciar",
   "Mute (M)": "Silenciar (M)",
@@ -42,5 +48,8 @@
   "Couldn't download the station list: %1": "No se pudo descargar la lista de emisoras: %1",
   "Radio Browser sent no stations.": "Radio Browser no envió ninguna emisora.",
   "The station didn't answer.": "La emisora no responde.",
-  "This station can't be played right now.": "Ahora mismo no se puede reproducir esta emisora."
+  "This station can't be played right now.": "Ahora mismo no se puede reproducir esta emisora.",
+  "Hide the station list (L)": "Ocultar la lista de emisoras (L)",
+  "Show the station list (L)": "Mostrar la lista de emisoras (L)",
+  "Show or hide the station list": "Mostrar u ocultar la lista de emisoras"
 }

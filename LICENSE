@@ -23,7 +23,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-The Earth image (src/assets/earth.jpg) is NASA's Blue Marble, from NASA Earth
-Observatory, in the public domain. Country centres (src/assets/centroids.json)
+The Earth image (src/assets/earth.jpg) and the tiles fetched at runtime are
+NASA's Blue Marble Next Generation, served by NASA GIBS, in the public domain. Country centres (src/assets/centroids.json)
 come from Google's public DSPL countries table. Station data comes from Radio
 Browser (radio-browser.info) at runtime.

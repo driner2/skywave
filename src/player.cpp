@@ -1,4 +1,5 @@
 #include "player.h"
+#include "stationstore.h"
 
 #include <QMediaMetaData>
 #include <QNetworkReply>
@@ -183,7 +184,7 @@ void Player::fetchIcyTitle() {
         return;
     QNetworkRequest request{QUrl(m_url)};
     request.setRawHeader("Icy-MetaData", "1");
-    request.setHeader(QNetworkRequest::UserAgentHeader, QByteArray("Skywave/0.1.0"));
+    request.setHeader(QNetworkRequest::UserAgentHeader, StationStore::userAgent());
     request.setTransferTimeout(15000);
     QNetworkReply *reply = m_network.get(request);
     m_icyReply = reply;

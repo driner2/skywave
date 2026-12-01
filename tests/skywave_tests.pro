@@ -5,6 +5,6 @@ TEMPLATE = app
 
 INCLUDEPATH += ../src
 
-HEADERS += ../src/globemath.h ../src/player.h ../src/station.h ../src/stationstore.h ../src/theme.h ../src/translator.h
-SOURCES += skywave_tests.cpp ../src/player.cpp ../src/stationstore.cpp ../src/theme.cpp ../src/translator.cpp
+HEADERS += ../src/earthtiles.h ../src/globemath.h ../src/player.h ../src/station.h ../src/stationstore.h ../src/theme.h ../src/translator.h
+SOURCES += skywave_tests.cpp ../src/earthtiles.cpp ../src/player.cpp ../src/stationstore.cpp ../src/theme.cpp ../src/translator.cpp
 DEFINES += SRCDIR=\\\"$$PWD\\\"

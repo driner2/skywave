@@ -5,6 +5,7 @@
 #include <QJsonObject>
 #include <QtTest>
 
+#include "earthtiles.h"
 #include "globemath.h"
 #include "player.h"
 #include "stationstore.h"
@@ -178,6 +179,49 @@ private slots:
         const Vec3 back = view.toWorld(view.toView(tokyo));
         QVERIFY(std::abs(latOf(back) - 35.68) < 1e-9 && std::abs(lonOf(back) - 139.69) < 1e-9);
         QVERIFY(std::abs(distanceKm(48.8566, 2.3522, 51.5074, -0.1278) - 344) < 5); // Paris–London
+    }
+
+    void tilesFollowGibsGrid() {
+        // GIBS's 500m matrix: 10 x 5 tiles at level 3, 160 x 80 at level 7.
+        QCOMPARE(EarthTiles::columns(3), 10);
+        QCOMPARE(EarthTiles::rows(3), 5);
+        QCOMPARE(EarthTiles::columns(7), 160);
+        QCOMPARE(EarthTiles::rows(7), 80);
+        QCOMPARE(EarthTiles::tileDegrees(7), 2.25);
+        QCOMPARE(EarthTiles::url(5, 7, 20),
+                 QString("https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/BlueMarble_NextGeneration/default/500m/5/7/20.jpeg"));
+    }
+
+    void tileLevelMatchesTheScreen() {
+        // The whole globe in view: the bundled image is enough.
+        QCOMPARE(EarthTiles::levelFor(5), 0);
+        // Finer screens get finer tiles, never coarser than the screen.
+        for (double ppd : {20.0, 60.0, 120.0, 200.0}) {
+            const int level = EarthTiles::levelFor(ppd);
+            QVERIFY(level >= EarthTiles::kMinLevel && level <= EarthTiles::kMaxLevel);
+            QVERIFY(EarthTiles::kTileSize / EarthTiles::tileDegrees(level) >= ppd);
+            if (level > EarthTiles::kMinLevel)
+                QVERIFY(EarthTiles::kTileSize / EarthTiles::tileDegrees(level - 1) < ppd);
+        }
+        // Past the finest level it stays there.
+        QCOMPARE(EarthTiles::levelFor(10000), EarthTiles::kMaxLevel);
+    }
+
+    void tilesLoadFromDisk() {
+        QTemporaryDir dir;
+        EarthTiles tiles(dir.path(), false);
+        const quint32 key = EarthTiles::key(4, 3, 9);
+        QDir(dir.path()).mkpath("4/3");
+        QImage image(512, 512, QImage::Format_RGB32);
+        image.fill(Qt::red);
+        QVERIFY(image.save(dir.filePath("4/3/9.jpg"), "JPEG"));
+        QVERIFY(!tiles.tile(key));
+        QSignalSpy ready(&tiles, &EarthTiles::tileReady);
+        tiles.request({key, EarthTiles::key(4, 3, 10)}); // the second isn't there, and offline
+        QTRY_COMPARE(ready.count(), 1);
+        QVERIFY(tiles.tile(key));
+        QCOMPARE(tiles.tile(key)->size(), QSize(512, 512));
+        QVERIFY(!tiles.tile(EarthTiles::key(4, 3, 10)));
     }
 
     void icyTitleParses() {

@@ -1,5 +1,6 @@
 #include "stationstore.h"
 
+#include <QCoreApplication>
 #include <QDataStream>
 #include <QDir>
 #include <QFile>
@@ -81,7 +82,10 @@ const QStringList &StationStore::servers() {
     return list;
 }
 
-QByteArray StationStore::userAgent() { return "Skywave/0.1.0"; }
+QByteArray StationStore::userAgent() {
+    const QString version = QCoreApplication::applicationVersion();
+    return "Skywave/" + (version.isEmpty() ? QByteArray("dev") : version.toUtf8());
+}
 
 QString StationStore::cachePath() const { return m_cacheDirectory + "/stations.bin"; }
 

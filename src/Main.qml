@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
+import QtCore
 import Skywave
 
 ApplicationWindow {
@@ -19,6 +20,20 @@ ApplicationWindow {
     Material.roundedScale: theme.radius
 
     property bool helpVisible: false
+    // The station list can be put away to give the globe the whole window;
+    // the choice is remembered.
+    property alias listShown: prefs.listShown
+    readonly property bool mirrored: Qt.application.layoutDirection === Qt.RightToLeft
+
+    Settings {
+        id: prefs
+        property bool listShown: true
+    }
+
+    function showSearch() {
+        listShown = true
+        searchField.forceActiveFocus()
+    }
     // The station that's selected (and, unless stopped, playing).
     property int currentIndex: -1
     property var current: currentIndex >= 0 && stations.revision >= 0 && stations.favoritesRevision >= 0
@@ -90,8 +105,9 @@ ApplicationWindow {
     Shortcut { sequence: "M"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: player.muted = !player.muted }
     Shortcut { sequence: "]"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: player.volume = player.volume + 0.05 }
     Shortcut { sequence: "["; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: player.volume = player.volume - 0.05 }
-    Shortcut { sequence: "/"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: searchField.forceActiveFocus() }
-    Shortcut { sequences: [StandardKey.Find]; context: Qt.ApplicationShortcut; onActivated: searchField.forceActiveFocus() }
+    Shortcut { sequence: "/"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: win.showSearch() }
+    Shortcut { sequences: [StandardKey.Find]; context: Qt.ApplicationShortcut; onActivated: win.showSearch() }
+    Shortcut { sequence: "L"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: win.listShown = !win.listShown }
     Shortcut { sequence: "Left"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: { inertia.stop(); globe.centerLon -= 12 / globe.zoom } }
     Shortcut { sequence: "Right"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: { inertia.stop(); globe.centerLon += 12 / globe.zoom } }
     Shortcut { sequence: "Up"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: { inertia.stop(); globe.centerLat += 8 / globe.zoom } }
@@ -381,13 +397,24 @@ ApplicationWindow {
                 }
             }
 
-            Label {
+            Row {
                 anchors.right: parent.right
                 anchors.top: parent.top
-                anchors.margins: 22
-                text: qsTr("? for shortcuts")
-                font.pixelSize: 12
-                opacity: 0.35
+                anchors.topMargin: 12
+                anchors.rightMargin: 14
+                spacing: 10
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTr("? for shortcuts")
+                    font.pixelSize: 12
+                    opacity: 0.35
+                }
+                GlyphButton {
+                    glyph: "list"
+                    glyphColor: win.listShown ? theme.accent : Material.foreground
+                    tip: win.listShown ? qsTr("Hide the station list (L)") : qsTr("Show the station list (L)")
+                    onClicked: win.listShown = !win.listShown
+                }
             }
 
             // What's on.
@@ -563,10 +590,13 @@ ApplicationWindow {
         // Search and the station list.
         Pane {
             id: panel
-            anchors.right: parent.right
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             width: Math.max(320, Math.min(400, win.width * 0.3))
+            // Slides off the edge when hidden; the globe follows its edge.
+            x: win.mirrored ? (win.listShown ? 0 : -width) : (win.listShown ? parent.width - width : parent.width)
+            visible: win.mirrored ? x + width > 0 : x < parent.width
+            Behavior on x { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
             padding: 0
             Material.background: "#0d0f15"
 
@@ -685,6 +715,7 @@ ApplicationWindow {
                                 ["N / P", qsTr("Next or previous station in the list")],
                                 ["F", qsTr("Add or remove favorite")],
                                 ["/", qsTr("Search")],
+                                ["L", qsTr("Show or hide the station list")],
                                 ["← → ↑ ↓", qsTr("Turn the globe")],
                                 ["+ / −", qsTr("Zoom in or out")],
                                 ["0", qsTr("Show the whole globe")],

@@ -6,6 +6,7 @@
 #include <QQuickPaintedItem>
 #include <QVariant>
 
+#include "earthtiles.h"
 #include "globemath.h"
 #include "stationstore.h"
 
@@ -72,4 +73,5 @@ private:
     QColor m_accent = QColor("#FFD60A");
     int m_selected = -1;
     QImage m_frame;
+    EarthTiles *m_tiles = nullptr;
 };

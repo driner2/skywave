@@ -5,6 +5,7 @@ TARGET = skywave
 TEMPLATE = app
 
 HEADERS += \
+    src/earthtiles.h \
     src/globemath.h \
     src/globeview.h \
     src/player.h \
@@ -15,6 +16,7 @@ HEADERS += \
 
 SOURCES += \
     src/main.cpp \
+    src/earthtiles.cpp \
     src/globeview.cpp \
     src/player.cpp \
     src/stationstore.cpp \
