@@ -1,5 +1,5 @@
 pkgname=skywave
-pkgver=0.1.0
+pkgver=0.1.1
 pkgrel=1
 pkgdesc='Every radio station in the world on a 3D globe'
 arch=('x86_64' 'aarch64')
@@ -19,5 +19,6 @@ package() {
   install -Dm755 build/skywave "$pkgdir/usr/bin/skywave"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 "$startdir/skywave.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/skywave.svg"
+  install -Dm644 "$startdir/skywave-symbolic.svg" "$pkgdir/usr/share/icons/hicolor/symbolic/apps/skywave-symbolic.svg"
   install -Dm644 "$startdir/skywave.desktop" "$pkgdir/usr/share/applications/skywave.desktop"
 }

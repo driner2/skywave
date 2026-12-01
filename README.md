@@ -33,7 +33,7 @@ language picked under Setup > Language (English, Russian and Spanish so far).
 | ? | Show all shortcuts |
 | Q | Quit |
 
-Drag to turn the globe, scroll to zoom, double-click to zoom in on a spot.
+Drag to turn the globe; scroll or pinch on the touchpad to zoom toward the pointer; double-click to zoom in on a spot.
 
 ## Build
 

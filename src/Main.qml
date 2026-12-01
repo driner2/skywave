@@ -184,12 +184,51 @@ ApplicationWindow {
                     globe.centerLat += dy * degrees
                 }
 
+                // Zoom toward a point: the spot under it stays under it.
+                function zoomAt(zoom, x, y) {
+                    var before = globe.latLonAt(x, y)
+                    globe.zoom = zoom
+                    if (!before.hit)
+                        return
+                    // Shifting the centre by the drift is only exact near the
+                    // centre, so repeat until it settles.
+                    for (var i = 0; i < 4; i++) {
+                        var after = globe.latLonAt(x, y)
+                        if (!after.hit)
+                            return
+                        var dLat = before.lat - after.lat
+                        var dLon = ((before.lon - after.lon) % 360 + 540) % 360 - 180
+                        if (Math.abs(dLat) < 1e-4 && Math.abs(dLon) < 1e-4)
+                            return
+                        globe.centerLat += dLat
+                        globe.centerLon += dLon
+                    }
+                }
+
+                // Mouse wheel and two-finger scroll.
                 WheelHandler {
                     target: null
                     onWheel: function(event) {
                         flight.stop()
-                        globe.zoom *= Math.pow(1.0018, event.angleDelta.y)
+                        inertia.stop()
+                        globe.zoomAt(globe.zoom * Math.pow(1.0018, event.angleDelta.y), event.x, event.y)
                     }
+                }
+
+                // Pinch on the touchpad (or a touch screen).
+                PinchHandler {
+                    id: pinch
+                    target: null
+                    property real startZoom: 1
+                    property real lastScale: 1
+                    onActiveChanged: {
+                        if (active) {
+                            flight.stop()
+                            inertia.stop()
+                            startZoom = globe.zoom
+                        }
+                    }
+                    onActiveScaleChanged: globe.zoomAt(startZoom * activeScale, centroid.position.x, centroid.position.y)
                 }
 
                 HoverHandler {
